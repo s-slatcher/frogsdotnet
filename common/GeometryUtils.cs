@@ -99,6 +99,22 @@ public partial class GeometryUtils : GodotObject
 
         }
     }
+    public static IEnumerable<LinkedPoint> GetPolygonIterator(Vector3[] polygon)
+    {
+        int len = polygon.Length;
+        for (int i = 0; i < len; i++)
+        {
+            yield return (
+                new LinkedPoint()
+                {
+                    current = polygon[i],
+                    prev = i == 0 ? polygon[len - 1] : polygon[i - 1],
+                    next = i == len - 1 ? polygon[0] : polygon[i + 1]
+                }
+            );
+
+        }
+    }
 
   
     /// <summary>

@@ -15,24 +15,80 @@ using System.ComponentModel.DataAnnotations;
 using System.Runtime.InteropServices.Marshalling;
 using System.Runtime.CompilerServices;
 using System.Net;
+using System.Threading;
 
 public partial class PolygonMeshTool : GodotObject
 {
     HashSet<Face> faces = new();
 
-    Dictionary<HalfEdge, (Vector2, Vector2)> halfEdgeUVRangeMap = new();
     
-    Dictionary<int, HashSet<Face>> smoothingGroups = new();
-    Dictionary<Face, int> faceSmoothGroupMap = new();
 
     private NormalPoly normPoly;
 
     private List<HalfEdge> unresolvedEdgeList = new();
     
-    static Vector2 RoundVector2(Vector2 vec)
+
+
+
+    // new system !!!!!!!
+    //
+    //
+    //
+    //
+    Dictionary<(PolyVertex, PolyVertex), (Vector2, Vector2)> edgeUvRange = new();
+    Dictionary<int, HashSet<Face>> smoothingGroups = new();
+
+    Dictionary<(PolyVertex, PolyVertex), HalfEdge> VertexPairMap = new();
+
+    Face activeFace = null;
+
+    // public void AddFace(List<PolyVertex> vertices, List<(Vector2, Vector2)> uvRanges, int smoothingGroup = 0)
+    // {
+        
+    // }
+
+    public void StartFace(PolyVertex startVert, int smoothingGroup = 0)
     {
-        return new Vector2(float.Floor(vec.X * 1000), float.Floor(vec.Y * 1000)) / 1000;
+        if (activeFace != null)
+        {
+            GD.PrintErr("Finish or abandon active face before starting new one");
+            return;
+        }
+        else activeFace = new Face();
+        SetFaceSmoothingGroup(activeFace, smoothingGroup);
     }
+
+    public void AddVertToFace(PolyVertex vertex, Vector2 UV)
+    {
+        if (activeFace == null)
+        {
+            GD.PrintErr("tried adding vert with no active face");
+            return;
+        }
+
+        var intNode = new LinkedListNode<int>(5);
+        var linkedIntList = new LinkedList<int>();
+        linkedIntList.AddLast(5);
+        linkedIntList.GetEnumerator();
+        intNode = intNode.Previous;
+        int el = intNode.Value;
+        
+
+    }
+
+    public Face FinalizeFace(Vector2? wrappingUV = null)
+    {
+        // finishes the loop back to initial vertex 
+        return activeFace;
+    }
+
+
+
+
+
+
+
+
 
     public HalfEdge GetStandaloneEdge(Vector3 posStart, Vector3 posEnd)
     {

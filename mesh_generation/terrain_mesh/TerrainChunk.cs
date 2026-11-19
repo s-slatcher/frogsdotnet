@@ -26,12 +26,12 @@ public partial class TerrainChunk : Node3D
     public override void _Ready()
     {
         base._Ready();
+        
     }
 
 
     public void SetPolygon(NormalPoly poly)
     {
-        var floorFace = new Face();
 
         var width = poly.Rect.Size.X;
         var height = poly.Rect.Size.Y;  
@@ -44,12 +44,92 @@ public partial class TerrainChunk : Node3D
             new(0,terrainDepth)
         };
 
-        var rounded = GeometryUtils.RoundPolygon(points2d.ToArray(), RoundingDistance, RoundingToleranceDegrees);
-        var points3d_bottom = rounded.Select(p => new Vector3(p.X, 0, p.Y));
-        var points3d_top = rounded.Select(p => new Vector3(p.X, height, p.Y));
+        var rounded2d = GeometryUtils.RoundPolygon(points2d.ToArray(), RoundingDistance, RoundingToleranceDegrees);
+        
+        // get a linked list of points
+        IEnumerable<LinkedPoint> enumerator = GeometryUtils.GetPolygonIterator(rounded2d);  
+        
+        // hash to vertices & get total perimeter
+        Dictionary<Vector2, PolyVertex> topVert = new();
+        Dictionary<Vector2, PolyVertex> botVert = new();
+        Dictionary<(PolyVertex, PolyVertex), (Vector2, Vector2)> uvRangesForEdges = new();
+        
+        // initialize with new verts so they can be used hashed before given positions
+        foreach (var p in rounded2d)
+        {
+            topVert[p] = new();
+            botVert[p] = new();
+        }
 
-        var botFaces = FacesFromPointList(points3d_bottom.ToList());
-        var topFaces = FacesFromPointList(points3d_top.ToList());
+        var totalPerimeter = 0f;
+        foreach (var linkP in enumerator) 
+        { 
+            var p = linkP.current;
+            var pNext = linkP.next;
+            topVert[p].Position = new Vector3(p.X, height, p.Y);
+            botVert[p].Position = new Vector3(p.X, 0, p.Y);
+
+            // distances between verts same in 2d and 3d
+            totalPerimeter+= p.DistanceTo(pNext);
+            
+            var uvRangeTop = (new Vector2(0, height), new Vector2(totalPerimeter, height));
+            var uvRangeBot = (new Vector2(), new Vector2(totalPerimeter, 0));
+            var topRange = (topVert[p], topVert[pNext]);
+            var botRange = (botVert[p], botVert[pNext]);
+            uvRangesForEdges[topRange] = uvRangeTop
+        }
+
+        // calc perimeter for UV's
+
+        var perimeterAtVert = new List<float>();
+       
+
+        for (int i = 0; i < rounded2d.Count(); i++)
+        {
+            var curVert = 
+            if (i != 0) 
+            {
+                totalPerimeter += rounded2d[i].DistanceTo(rounded2d[i-1]); 
+            }
+            perimeterAtVert[i] = totalPerimeter;
+        }
+        totalPerimeter += rounded2d[^1].DistanceTo(rounded2d[0]);
+
+        
+
+
+        // generate top face
+        meshTool.StartFace(topVerts[0], 0);
+
+        for (int i = 1; i < topVerts.Count; i++)
+        {
+            var vert = topVerts[i];
+            
+            var u = perimeterAtVert[i];
+            var uvStart = 
+            var uvEnd = new Vector2(vert.Position.X, vert.Position.Z);
+            meshTool.AddVertToFace(vert, UV);
+        }
+        var topface = meshTool.FinalizeFace();
+
+        // generate side faces
+        for (int i = 0; i < topVerts.Count; i++)
+        {
+            var nextIdx = i % (topVerts.Count-1);
+
+            var nextVert = topVerts[nextIdx];
+            var uv = perimeterAtVert[i];
+            var nextUV = perimeterAtVert[nextIdx];
+
+
+            
+        }
+
+
+
+
+        // var botFaces = FacesFromPointList(points3d_bottom.ToList());
+        // var topFaces = FacesFromPointList(points3d_top.ToList());
         
         //first of either face list has normal pointing up, the second is twin facing down
         //run connection between opposite normal faces to make produce the shape
@@ -130,7 +210,12 @@ public partial class TerrainChunk : Node3D
         }
     }
 
-    List<Face> FacesFromPointList(List<Vector3> points)
+    /// <summary>
+    /// 
+    /// </summary>
+    /// <param name="points"></param>
+    /// <returns> HalfEdge used to initialize the face</returns>
+    HalfEdge ConnectPointsAsEdges(List<Vector3> points)
     {
 
         var initEdge = meshTool.GetStandaloneEdge(points[0], points[1]);
@@ -147,7 +232,7 @@ public partial class TerrainChunk : Node3D
         Debug.Assert(lastEdge.NextEdge == initEdge.PrevEdge);
         Debug.Assert(initEdge.TwinEdge.NextEdge == lastEdge.TwinEdge.PrevEdge);
         
-        return [initEdge.Face, initEdge.TwinEdge.Face];
+        return initEdge;
     }
 
 
