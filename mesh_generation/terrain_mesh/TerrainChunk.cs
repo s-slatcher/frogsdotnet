@@ -6,6 +6,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
+using System.Numerics;
+using Vector2 = Godot.Vector2;
+using Vector3 = Godot.Vector3;
 
 public partial class TerrainChunk : Node3D
 {
@@ -13,6 +16,7 @@ public partial class TerrainChunk : Node3D
     
     [Export] ShaderMaterial material;
     [Export] MeshInstance3D meshInst;
+    [Export] FastNoiseLite noise;
    
     public int SubdivideLevels = 1;
     
@@ -21,6 +25,13 @@ public partial class TerrainChunk : Node3D
     public float RoundingDistance = 1.5f;
     public float RoundingToleranceDegrees = 8;
     public float TargetSubdivideArea {get; set;} = 1;
+
+    float maxHeight = 0f;
+    Vector3 meshCenter = new Vector3();
+    float baseWidthIncrease = 2f;
+    
+
+    
     
     // set 
     public override void _Ready()
@@ -35,6 +46,7 @@ public partial class TerrainChunk : Node3D
 
         var width = poly.Rect.Size.X;
         var height = poly.Rect.Size.Y;  
+        maxHeight = height;
 
         var points2d = new List<Vector2>()
         {
@@ -44,12 +56,26 @@ public partial class TerrainChunk : Node3D
             new(0,terrainDepth)
         };
 
-        var rounded = GeometryUtils.RoundPolygon(points2d.ToArray(), RoundingDistance, RoundingToleranceDegrees);
-        var points3d_bottom = rounded.Select(p => new Vector3(p.X, 0, p.Y));
-        var points3d_top = rounded.Select(p => new Vector3(p.X, height, p.Y));
+        var rounded = GeometryUtils.RoundPolygon([.. points2d], RoundingDistance, RoundingToleranceDegrees);
+        var accumPos2d = new Vector2();
+        var points3d_bottom = new List<Vector3>();
+        var points3d_top = new List<Vector3>();
+        for (int i = 0; i < rounded.Length; i++)
+        {
+            var p = rounded[i];
+            accumPos2d += p;
+            points3d_bottom.Add(new Vector3(p.X, 0, p.Y));
+            points3d_top.Add(new Vector3(p.X, height, p.Y));
+        }
+        
+        // only works for getting center because top face has square-like symmetry 
+        var center2d = accumPos2d / rounded.Length; 
+        var center3d = new Vector3(center2d.X, height/2, center2d.Y);
+        meshCenter = center3d;
 
-        var botFaces = FacesFromPointList(points3d_bottom.ToList());
-        var topFaces = FacesFromPointList(points3d_top.ToList());
+
+        var botFaces = FacesFromPointList(points3d_bottom);
+        var topFaces = FacesFromPointList(points3d_top);
         
         //first of either face list has normal pointing up, the second is twin facing down
         //run connection between opposite normal faces to make produce the shape
@@ -57,29 +83,7 @@ public partial class TerrainChunk : Node3D
         var botEdges = botFaces[1].EdgeList.ToList();
         
         var center = botFaces[0].WeightedCenter;
-        foreach (var edge in topEdges)
-        {
-            var center2d = new Vector2(center.X, center.Z);
-            var vert = edge.EndVert;
-            var vertPos2d = new Vector2(vert.Position.X, vert.Position.Z);
-            var vec2d = vertPos2d - center2d;
-            var ang = float.Atan2(vec2d.Y, vec2d.X);
-
-            vert.UV = new Vector2((ang + float.Pi) / (2*float.Pi), 1f - (vert.Position.Y / height ));
-
-        }
-        foreach (var edge in botEdges)
-        {
-            var center2d = new Vector2(center.X, center.Z);
-            var vert = edge.EndVert;
-            var vertPos2d = new Vector2(vert.Position.X, vert.Position.Z);
-            var vec2d = vertPos2d - center2d;
-            var ang = float.Atan2(vec2d.Y, vec2d.X);
-
-            vert.UV = new Vector2((ang + float.Pi) / (2*float.Pi), 1f - (vert.Position.Y / height ));
-
-            
-        }
+        
 
         
 
@@ -96,12 +100,52 @@ public partial class TerrainChunk : Node3D
             var topEdge = topEdges[i];
             meshTool.ConnectEdges(botEdge, topEdge, false);
         }
-        // resolve only after all connections made t
         meshTool.ResolveFaces();
-        
 
-        // should produce two faces -- the front and back of the mesh
         meshTool.SubdivideMesh(TargetSubdivideArea);
+
+        // collect subdivided edges 
+        
+        Dictionary<PolyVertex, Vector2> noiseCoordsMap = new();
+
+        var subTopEdges = topEdges.SelectMany(e => e.GetChildEdgesRecursive());
+        var accumPerimeter = 0f;
+        Dictionary<PolyVertex, float> topVertPerimMap = new();
+        
+        foreach (var edge in subTopEdges)
+        {
+            accumPerimeter += edge.GetLen();
+            topVertPerimMap[edge.EndVert] = accumPerimeter;            
+        }
+        
+        var topVerts = topVertPerimMap.Keys.ToList();
+        var allVerts = meshTool.GetVertices();
+
+        for (int i = 0; i < allVerts.Count; i++)
+        {
+            var vert = allVerts[i];
+            var vec2 = new Vector2(vert.Position.X, vert.Position.Z);
+            var closestDist = float.MaxValue;
+            var closestVert = topVerts[0];
+            for (int j = 0; j < topVerts.Count; j++)
+            {
+                var topVert = topVerts[j];
+                var topVec2 = new Vector2(topVert.Position.X, topVert.Position.Y);
+                var dist2 = topVec2.DistanceSquaredTo(vec2);
+                if (dist2 < closestDist)
+                {
+                    closestDist = dist2;
+                    closestVert = topVert;
+                }
+            }
+
+            var perim = topVertPerimMap[closestVert];
+            var noiseCords = new Vector2(perim, vert.Position.Y);
+            var relativeCenter = new Vector3(center3d.X, vert.Position.Y, center3d.Z);
+            
+            ApplyNoise(vert, noiseCords, relativeCenter);
+        }
+
         var mesh = meshTool.GetMesh();
         meshInst.Mesh = mesh;
         meshInst.MaterialOverride = material;
@@ -110,7 +154,16 @@ public partial class TerrainChunk : Node3D
 
      
     }
-    
+
+    private void ApplyNoise(PolyVertex vert, Vector2 noiseCords, Vector3 relativeCenter)
+    {
+        var normal = (vert.Position - relativeCenter).Normalized();
+        var noiseVal = noise.GetNoise2D(noiseCords.X, noiseCords.Y);
+        GD.Print(noiseVal);
+        vert.Position += normal * Math.Abs(noiseVal) * 1;
+    }
+
+
     public void TestAreaAndCenter()
     {
         var faces = meshTool.GetFaces();

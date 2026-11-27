@@ -21,6 +21,8 @@ public partial class PolygonMeshTool : GodotObject
 
     Dictionary<Face, List<Face>> SubdividedFacesMap = new();
 
+    HashSet<PolyVertex> vertices = new();
+
     List<Face> initFrontFaces = new();
     List<Face> initBackFaces = new();
 
@@ -38,10 +40,7 @@ public partial class PolygonMeshTool : GodotObject
     // new system for face validation
     private List<HalfEdge> unresolvedEdgeList = new();
     
-    static Vector2 RoundVector2(Vector2 vec)
-    {
-        return new Vector2(float.Floor(vec.X * 1000), float.Floor(vec.Y * 1000)) / 1000;
-    }
+    
 
     public Aabb GetAabb() => aabb;
 
@@ -52,7 +51,10 @@ public partial class PolygonMeshTool : GodotObject
         {
             StartVert = new PolyVertex(posStart),
             EndVert = new PolyVertex(posEnd)
+            
         };
+        vertices.Add(newEdge.StartVert);
+        vertices.Add(newEdge.EndVert);
         newEdge.SetTwinEdge();
 
         return newEdge;
@@ -64,6 +66,7 @@ public partial class PolygonMeshTool : GodotObject
         var nextEdge = new HalfEdge(prevEdge.EndVert, nextVert);
         nextEdge.SetTwinEdge();
 
+        vertices.Add(nextVert);
         SetEdgeAsNext(prevEdge, nextEdge);
 
         return nextEdge;
@@ -338,6 +341,7 @@ public partial class PolygonMeshTool : GodotObject
         {
             var midPos = (hEdge.EndVert.Position - hEdge.StartVert.Position) / 2 + hEdge.StartVert.Position;
             mv = new PolyVertex(){Position = midPos};
+            vertices.Add(mv);
         }
 
         SplitHalfEdge(hEdge, mv);       
@@ -384,6 +388,10 @@ public partial class PolygonMeshTool : GodotObject
     public List<Face> GetFaces()
     {
         return faces.ToList();
+    }
+    public List<PolyVertex> GetVertices()
+    {
+        return vertices.ToList();
     }
 
 
