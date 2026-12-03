@@ -14,6 +14,7 @@ public partial class PolyVertex : GodotObject
     }
     public Vector3 Position = new();
     public Vector2 UV = new();
+    public Godot.Color Color = new();
 
     public Vector3 GetAveragedNormal()
     {

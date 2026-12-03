@@ -74,6 +74,10 @@ public partial class HalfEdge : GodotObject
         vertList.Add(EndVert);
         return vertList;
     }
+    public List<HalfEdge> GetChildEdgesRecursive()
+    {
+        return RecursiveDecomposeEdgeToChildren(this);
+    }
 
     private List<HalfEdge> RecursiveDecomposeEdgeToChildren(HalfEdge curEdge, List<HalfEdge> accumList = null)
     {

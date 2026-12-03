@@ -21,7 +21,12 @@ public partial class PolygonMeshTool : GodotObject
 {
     HashSet<Face> faces = new();
 
-    
+    Dictionary<Face, List<Face>> SubdividedFacesMap = new();
+
+    HashSet<PolyVertex> vertices = new();
+
+    List<Face> initFrontFaces = new();
+    List<Face> initBackFaces = new();
 
     private NormalPoly normPoly;
 
@@ -30,57 +35,10 @@ public partial class PolygonMeshTool : GodotObject
 
 
 
-    // new system !!!!!!!
-    //
-    //
-    //
-    //
-    Dictionary<(PolyVertex, PolyVertex), (Vector2, Vector2)> edgeUvRange = new();
-    Dictionary<int, HashSet<Face>> smoothingGroups = new();
-
-    Dictionary<(PolyVertex, PolyVertex), HalfEdge> VertexPairMap = new();
-
-    Face activeFace = null;
-
-    // public void AddFace(List<PolyVertex> vertices, List<(Vector2, Vector2)> uvRanges, int smoothingGroup = 0)
-    // {
-        
-    // }
-
-    public void StartFace(PolyVertex startVert, int smoothingGroup = 0)
-    {
-        if (activeFace != null)
-        {
-            GD.PrintErr("Finish or abandon active face before starting new one");
-            return;
-        }
-        else activeFace = new Face();
-        SetFaceSmoothingGroup(activeFace, smoothingGroup);
-    }
-
-    public void AddVertToFace(PolyVertex vertex, Vector2 UV)
-    {
-        if (activeFace == null)
-        {
-            GD.PrintErr("tried adding vert with no active face");
-            return;
-        }
-
-        var intNode = new LinkedListNode<int>(5);
-        var linkedIntList = new LinkedList<int>();
-        linkedIntList.AddLast(5);
-        linkedIntList.GetEnumerator();
-        intNode = intNode.Previous;
-        int el = intNode.Value;
-        
-
-    }
-
-    public Face FinalizeFace(Vector2? wrappingUV = null)
-    {
-        // finishes the loop back to initial vertex 
-        return activeFace;
-    }
+    // new system for face validation
+    private List<HalfEdge> unresolvedEdgeList = new();
+    
+    
 
 
 
@@ -96,7 +54,10 @@ public partial class PolygonMeshTool : GodotObject
         {
             StartVert = new PolyVertex(posStart),
             EndVert = new PolyVertex(posEnd)
+            
         };
+        vertices.Add(newEdge.StartVert);
+        vertices.Add(newEdge.EndVert);
         newEdge.SetTwinEdge();
 
         newEdge.Face = Face.FaceFromInitialEdge(newEdge);  
@@ -111,6 +72,7 @@ public partial class PolygonMeshTool : GodotObject
         var nextEdge = new HalfEdge(prevEdge.EndVert, nextVert);
         nextEdge.SetTwinEdge();
 
+        vertices.Add(nextVert);
         SetEdgeAsNext(prevEdge, nextEdge);
 
 
@@ -218,6 +180,7 @@ public partial class PolygonMeshTool : GodotObject
         List<Vector3> mesh_verts = new();
         List<int> mesh_indices = new();
         List<Vector3> mesh_norms = new();
+        List<Color> mesh_colors = new();
 
         // for each face:
         // tries to index each vert in master list
@@ -270,7 +233,7 @@ public partial class PolygonMeshTool : GodotObject
 
             var facePositions = faceVerts.Select(v => v.Position).ToList();
 
-            var triangles = GeometryUtils.TriangulateFace3D(facePositions);
+            var triangles = GeometryUtils.TriangulateFace3D(facePositions, true);
             foreach (var intArr in triangles)
             {
                 IndexTriangle(faceVerts[intArr[0]], faceVerts[intArr[1]], faceVerts[intArr[2]]);
@@ -290,6 +253,7 @@ public partial class PolygonMeshTool : GodotObject
         meshArray[(int)Mesh.ArrayType.Normal] = mesh_norms.ToArray();
         meshArray[(int)Mesh.ArrayType.Index] = mesh_indices.ToArray();
         meshArray[(int)Mesh.ArrayType.TexUV] = verts.Select(v => v.UV).ToArray();
+        meshArray[(int)Mesh.ArrayType.Color] = verts.Select(v => v.Color).ToArray();
 
         var arrMesh = new ArrayMesh();
         arrMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, meshArray);
@@ -469,6 +433,7 @@ public partial class PolygonMeshTool : GodotObject
         {
             var midPos = (hEdge.EndVert.Position - hEdge.StartVert.Position) / 2 + hEdge.StartVert.Position;
             mv = new PolyVertex(){Position = midPos};
+            vertices.Add(mv);
         }
 
         SplitHalfEdge(hEdge, mv);       
@@ -515,6 +480,10 @@ public partial class PolygonMeshTool : GodotObject
     public List<Face> GetFaces()
     {
         return faces.ToList();
+    }
+    public List<PolyVertex> GetVertices()
+    {
+        return vertices.ToList();
     }
 
 

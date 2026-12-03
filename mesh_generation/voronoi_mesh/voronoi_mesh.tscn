@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3 uid="uid://bmvx7wkwxncco"]
+
+[ext_resource type="Script" uid="uid://c4e4sy4xjv3gl" path="res://mesh_generation/voronoi_mesh/VoronoiMesh.cs" id="1_4rxgc"]
+[ext_resource type="Material" uid="uid://cbxwu4aghr558" path="res://mesh_generation/materials/terrain_chunk_material.tres" id="2_8mjuc"]
+
+[node name="VoronoiMesh" type="Node3D" node_paths=PackedStringArray("meshInst")]
+script = ExtResource("1_4rxgc")
+material = ExtResource("2_8mjuc")
+meshInst = NodePath("MeshInstance3D")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]

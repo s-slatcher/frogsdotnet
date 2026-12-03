@@ -34,7 +34,7 @@ shader_parameter/clouds_blur = 0.25
 shader_parameter/stars_speed = 1.0
 shader_parameter/stars_scale = 1.0
 shader_parameter/stars_opacity = 1.0
-shader_parameter/overwritten_time = 100.0
+shader_parameter/overwritten_time = 10000.0
 
 [sub_resource type="Sky" id="Sky_nsofl"]
 sky_material = SubResource("ShaderMaterial_a5g70")
@@ -43,11 +43,16 @@ sky_material = SubResource("ShaderMaterial_a5g70")
 background_mode = 2
 sky = SubResource("Sky_nsofl")
 ambient_light_energy = 3.0
+ssao_enabled = true
 
 [node name="TestingEnviroment" type="Node3D"]
 
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.866023, -0.433016, 0.250001, 0, 0.499998, 0.866027, -0.500003, 0.749999, -0.43301, 0, 0, 0)
+shadow_enabled = true
+
 [node name="WaterPlane" parent="." instance=ExtResource("1_ea3se")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.209932, 1.4521, -0.00129834)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.209932, 1.4521, 160.808)
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_5hvje")

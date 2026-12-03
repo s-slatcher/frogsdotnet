@@ -6,6 +6,10 @@ using System.ComponentModel.DataAnnotations.Schema;
 using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
+using System.Numerics;
+using System.Runtime.Intrinsics.X86;
+using Vector2 = Godot.Vector2;
+using Vector3 = Godot.Vector3;
 
 public partial class TerrainChunk : Node3D
 {
@@ -13,6 +17,8 @@ public partial class TerrainChunk : Node3D
     
     [Export] ShaderMaterial material;
     [Export] MeshInstance3D meshInst;
+    [Export] FastNoiseLite noise;
+    [Export] FastNoiseLite cell_value_noise;
    
     public int SubdivideLevels = 1;
     
@@ -21,6 +27,16 @@ public partial class TerrainChunk : Node3D
     public float RoundingDistance = 1.5f;
     public float RoundingToleranceDegrees = 8;
     public float TargetSubdivideArea {get; set;} = 1;
+
+    float maxHeight = 0f;
+    float platWidth = 0f;
+    Vector2 maxUV = new();
+    Vector3 meshCenter = new Vector3();
+    float baseWidthIncrease = 2f;
+    
+    Dictionary<float, float> NoiseCellValueDistortionMap = new();
+
+    
     
     // set 
     public override void _Ready()
@@ -35,6 +51,8 @@ public partial class TerrainChunk : Node3D
 
         var width = poly.Rect.Size.X;
         var height = poly.Rect.Size.Y;  
+        maxHeight = height;
+        platWidth = width;
 
         var points2d = new List<Vector2>()
         {
@@ -44,92 +62,26 @@ public partial class TerrainChunk : Node3D
             new(0,terrainDepth)
         };
 
-        var rounded2d = GeometryUtils.RoundPolygon(points2d.ToArray(), RoundingDistance, RoundingToleranceDegrees);
-        
-        // get a linked list of points
-        IEnumerable<LinkedPoint> enumerator = GeometryUtils.GetPolygonIterator(rounded2d);  
-        
-        // hash to vertices & get total perimeter
-        Dictionary<Vector2, PolyVertex> topVert = new();
-        Dictionary<Vector2, PolyVertex> botVert = new();
-        Dictionary<(PolyVertex, PolyVertex), (Vector2, Vector2)> uvRangesForEdges = new();
-        
-        // initialize with new verts so they can be used hashed before given positions
-        foreach (var p in rounded2d)
+        var rounded = GeometryUtils.RoundPolygon([.. points2d], RoundingDistance, RoundingToleranceDegrees);
+        var accumPos2d = new Vector2();
+        var points3d_bottom = new List<Vector3>();
+        var points3d_top = new List<Vector3>();
+        for (int i = 0; i < rounded.Length; i++)
         {
-            topVert[p] = new();
-            botVert[p] = new();
+            var p = rounded[i];
+            accumPos2d += p;
+            points3d_bottom.Add(new Vector3(p.X, 0, p.Y));
+            points3d_top.Add(new Vector3(p.X, height, p.Y));
         }
-
-        var totalPerimeter = 0f;
-        foreach (var linkP in enumerator) 
-        { 
-            var p = linkP.current;
-            var pNext = linkP.next;
-            topVert[p].Position = new Vector3(p.X, height, p.Y);
-            botVert[p].Position = new Vector3(p.X, 0, p.Y);
-
-            // distances between verts same in 2d and 3d
-            totalPerimeter+= p.DistanceTo(pNext);
-            
-            var uvRangeTop = (new Vector2(0, height), new Vector2(totalPerimeter, height));
-            var uvRangeBot = (new Vector2(), new Vector2(totalPerimeter, 0));
-            var topRange = (topVert[p], topVert[pNext]);
-            var botRange = (botVert[p], botVert[pNext]);
-            uvRangesForEdges[topRange] = uvRangeTop
-        }
-
-        // calc perimeter for UV's
-
-        var perimeterAtVert = new List<float>();
-       
-
-        for (int i = 0; i < rounded2d.Count(); i++)
-        {
-            var curVert = 
-            if (i != 0) 
-            {
-                totalPerimeter += rounded2d[i].DistanceTo(rounded2d[i-1]); 
-            }
-            perimeterAtVert[i] = totalPerimeter;
-        }
-        totalPerimeter += rounded2d[^1].DistanceTo(rounded2d[0]);
-
         
+        // only works for getting center because top face has square-like symmetry 
+        var center2d = accumPos2d / rounded.Length; 
+        var center3d = new Vector3(center2d.X, height/2, center2d.Y);
+        meshCenter = center3d;
 
 
-        // generate top face
-        meshTool.StartFace(topVerts[0], 0);
-
-        for (int i = 1; i < topVerts.Count; i++)
-        {
-            var vert = topVerts[i];
-            
-            var u = perimeterAtVert[i];
-            var uvStart = 
-            var uvEnd = new Vector2(vert.Position.X, vert.Position.Z);
-            meshTool.AddVertToFace(vert, UV);
-        }
-        var topface = meshTool.FinalizeFace();
-
-        // generate side faces
-        for (int i = 0; i < topVerts.Count; i++)
-        {
-            var nextIdx = i % (topVerts.Count-1);
-
-            var nextVert = topVerts[nextIdx];
-            var uv = perimeterAtVert[i];
-            var nextUV = perimeterAtVert[nextIdx];
-
-
-            
-        }
-
-
-
-
-        // var botFaces = FacesFromPointList(points3d_bottom.ToList());
-        // var topFaces = FacesFromPointList(points3d_top.ToList());
+        var botFaces = FacesFromPointList(points3d_bottom);
+        var topFaces = FacesFromPointList(points3d_top);
         
         //first of either face list has normal pointing up, the second is twin facing down
         //run connection between opposite normal faces to make produce the shape
@@ -137,29 +89,7 @@ public partial class TerrainChunk : Node3D
         var botEdges = botFaces[1].EdgeList.ToList();
         
         var center = botFaces[0].WeightedCenter;
-        foreach (var edge in topEdges)
-        {
-            var center2d = new Vector2(center.X, center.Z);
-            var vert = edge.EndVert;
-            var vertPos2d = new Vector2(vert.Position.X, vert.Position.Z);
-            var vec2d = vertPos2d - center2d;
-            var ang = float.Atan2(vec2d.Y, vec2d.X);
-
-            vert.UV = new Vector2((ang + float.Pi) / (2*float.Pi), 1f - (vert.Position.Y / height ));
-
-        }
-        foreach (var edge in botEdges)
-        {
-            var center2d = new Vector2(center.X, center.Z);
-            var vert = edge.EndVert;
-            var vertPos2d = new Vector2(vert.Position.X, vert.Position.Z);
-            var vec2d = vertPos2d - center2d;
-            var ang = float.Atan2(vec2d.Y, vec2d.X);
-
-            vert.UV = new Vector2((ang + float.Pi) / (2*float.Pi), 1f - (vert.Position.Y / height ));
-
-            
-        }
+        
 
         
 
@@ -176,11 +106,74 @@ public partial class TerrainChunk : Node3D
             var topEdge = topEdges[i];
             meshTool.ConnectEdges(botEdge, topEdge);
         }
-        // resolve only after all connections made t
-        
+        meshTool.ResolveFaces();
 
-        // should produce two faces -- the front and back of the mesh
         meshTool.SubdivideMesh(TargetSubdivideArea);
+
+        // collect subdivided edges 
+        
+        Dictionary<PolyVertex, Vector2> noiseCoordsMap = new();
+
+        var subTopEdges = topEdges.SelectMany(e => e.GetChildEdgesRecursive());
+        var accumPerimeter = 0f;
+        Dictionary<PolyVertex, float> topVertPerimMap = new();
+        
+        foreach (var edge in subTopEdges)
+        {
+            accumPerimeter += edge.GetLen();
+            topVertPerimMap[edge.EndVert] = accumPerimeter;
+
+            // make one noise check per meter to find cells and assign heights
+            
+            
+            var curCell = 0f;
+            var widthAdd = 0f;
+            var widthAddPerCell = (float)GD.RandRange(0.1, 0.15);
+
+            for (int i = 0; i < height; i++)
+            {
+                var noiseCoords = new Vector2(accumPerimeter, (height - i) );
+                var cellVal = cell_value_noise.GetNoise2Dv(noiseCoords);
+                if (curCell != cellVal)
+                {
+                    widthAdd += (float)GD.RandRange(0.3, 0.5);
+                    curCell = cellVal;
+                    NoiseCellValueDistortionMap[curCell] = widthAdd;
+                }
+                
+            }            
+        }
+
+        maxUV = new Vector2(accumPerimeter, maxHeight);
+        
+        var topVerts = topVertPerimMap.Keys.ToList();
+        var allVerts = meshTool.GetVertices();
+
+        for (int i = 0; i < allVerts.Count; i++)
+        {
+            var vert = allVerts[i];
+            var vec2 = new Vector2(vert.Position.X, vert.Position.Z);
+            var closestDist = float.MaxValue;
+            var closestVert = topVerts[0];
+            for (int j = 0; j < topVerts.Count; j++)
+            {
+                var topVert = topVerts[j];
+                var topVec2 = new Vector2(topVert.Position.X, topVert.Position.Z);
+                var dist2 = topVec2.DistanceSquaredTo(vec2);
+                if (dist2 < closestDist)
+                {
+                    closestDist = dist2;
+                    closestVert = topVert;
+                }
+            }
+
+            var perim = topVertPerimMap[closestVert];
+            var noiseCords = new Vector2(perim, vert.Position.Y);
+            var relativeCenter = new Vector3(center3d.X, vert.Position.Y, center3d.Z);
+            
+            ApplyNoise(vert, noiseCords, relativeCenter);
+        }
+
         var mesh = meshTool.GetMesh();
         meshInst.Mesh = mesh;
         meshInst.MaterialOverride = material;
@@ -189,7 +182,33 @@ public partial class TerrainChunk : Node3D
 
      
     }
-    
+
+    private void ApplyNoise(PolyVertex vert, Vector2 noiseCords, Vector3 relativeCenter)
+    {
+        const float widthIncreaseRate = 0.15f;
+        float heightDiffFromPlat = maxHeight - vert.Position.Y;
+        float widthAdd = widthIncreaseRate * heightDiffFromPlat;
+
+        float noiseHeightMult = 0.5f;
+
+        var normal = (vert.Position - relativeCenter).Normalized();
+        // var newPos = vert.Position + (normal * widthAdd);
+        
+        // var noiseVal = noise.GetNoise2D(noiseCords.X, noiseCords.Y * noiseHeightMult);
+        // noiseVal = noise.GetNoise3Dv(ToGlobal(vert.Position));
+
+        var noiseCell = cell_value_noise.GetNoise2Dv(noiseCords );
+        if (NoiseCellValueDistortionMap.TryGetValue(noiseCell, out float value))
+        {
+            vert.Position += normal * value;
+        }
+        
+        // noiseVal = (noiseVal + 1) / 2;
+        // vert.Position += normal * ( widthAdd + noiseVal) ;
+        // vert.Color = new Godot.Color(noiseVal, noiseVal, noiseVal, 1);
+    }
+
+
     public void TestAreaAndCenter()
     {
         var faces = meshTool.GetFaces();

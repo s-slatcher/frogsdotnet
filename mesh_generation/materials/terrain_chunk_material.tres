@@ -12,6 +12,7 @@ group_uniforms debug;
 uniform bool UseFragNormals = false;
 uniform bool ColorWithNormals = false;
 uniform bool TestUVWithTexture = false;
+uniform bool ColorFromVertex = false;
 uniform sampler2D UVTestImage;
 group_uniforms;
 
@@ -63,6 +64,8 @@ uniform vec3 uv2_offset;
 
 varying vec3 vertex_pos;
 varying vec3 vertex_normal;
+varying vec3 normal_color;
+
 vec4 color_from_normal(vec3 normal)
 {
 	return vec4 ( ( normal + vec3(1.)) / 2., 1);
@@ -92,7 +95,7 @@ vec4 triplanar_texture_b(sampler2D p_sampler, vec3 p_weights, vec3 p_triplanar_p
 void vertex() {
 	vec3 normal = MODEL_NORMAL_MATRIX * NORMAL;
 	vertex_normal = normal;
-	COLOR = color_from_normal(NORMAL);
+	normal_color = color_from_normal(NORMAL).rgb;
 
 	TANGENT = vec3(0.0, 0.0, -1.0) * abs(normal.x);
 	TANGENT += vec3(1.0, 0.0, 0.0) * abs(normal.y);
@@ -140,7 +143,7 @@ void fragment() {
 
 	// apply largest layer of rocky cell texture
 	vec4 large_cell_tex = triplanar_texture_b(large_cell_noise, uv1_power_normal, uv1_triplanar_pos);
-	ALBEDO = mix(ALBEDO, large_cell_color.rgb, large_cell_tex.r);
+	//ALBEDO = mix(ALBEDO, large_cell_color.rgb, large_cell_tex.r);
 
 
 
@@ -157,11 +160,15 @@ void fragment() {
 
 	if (ColorWithNormals)
 	{
-		ALBEDO = color_from_normal(NORMAL).rgb;
+		ALBEDO = normal_color.rgb;
 	}
 	else if (TestUVWithTexture)
 	{
 		ALBEDO = texture(UVTestImage, UV).rgb;
+	}
+	else if (ColorFromVertex)
+	{
+		ALBEDO = COLOR.rgb;
 	}
 
 	float metallic_tex = dot(triplanar_texture(texture_metallic, uv1_power_normal, uv1_triplanar_pos), metallic_texture_channel);
@@ -205,12 +212,13 @@ noise = SubResource("FastNoiseLite_rylqs")
 [resource]
 render_priority = 0
 shader = SubResource("Shader_3hu5b")
-shader_parameter/UseFragNormals = false
+shader_parameter/UseFragNormals = true
 shader_parameter/ColorWithNormals = false
 shader_parameter/TestUVWithTexture = true
+shader_parameter/ColorFromVertex = false
 shader_parameter/UVTestImage = ExtResource("1_rylqs")
 shader_parameter/large_cell_noise = SubResource("NoiseTexture2D_rylqs")
-shader_parameter/large_cell_color = Color(0.4454, 0.343349, 0.0760418, 1)
+shader_parameter/large_cell_color = Color(0, 0, 0, 1)
 shader_parameter/wavey_distort_noise = SubResource("NoiseTexture2D_aargb")
 shader_parameter/wave_scale = 0.0
 shader_parameter/wave_height_ratio = 0.01
