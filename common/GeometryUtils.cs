@@ -798,7 +798,7 @@ public partial class GeometryUtils : GodotObject
 
     }
 
-    public static List<int[]> TriangulateFace3D(List<Vector3> points)
+    public static List<int[]> TriangulateFace3D(List<Vector3> points, bool useDelauney = false)
     {
         Debug.Assert(points.Count > 2);
 
@@ -831,9 +831,22 @@ public partial class GeometryUtils : GodotObject
         else if (maxNormAxisIndex == 1) foreach(var p in points) flatFace.Add(new Vector2(p.X, p.Z));
         else foreach(var p in points) flatFace.Add(new Vector2(p.X, p.Y));
 
-        var trianglesArr = Geometry2D.TriangulatePolygon(flatFace.ToArray());
+
+        int[] trianglesArr;
+        if (useDelauney)
+        {
+            trianglesArr = Geometry2D.TriangulateDelaunay(flatFace.ToArray());
+        }
+        else
+        {
+            trianglesArr =  Geometry2D.TriangulatePolygon(flatFace.ToArray());
+        }
         
+
         // make sure winding order is accurate
+
+        
+
         if (projectionIsNegative) trianglesArr = trianglesArr.Reverse().ToArray();
 
         return trianglesArr.Chunk(3).ToList();

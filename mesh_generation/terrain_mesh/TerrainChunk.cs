@@ -7,6 +7,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.Intrinsics.X86;
 using Vector2 = Godot.Vector2;
 using Vector3 = Godot.Vector3;
 
@@ -17,6 +18,7 @@ public partial class TerrainChunk : Node3D
     [Export] ShaderMaterial material;
     [Export] MeshInstance3D meshInst;
     [Export] FastNoiseLite noise;
+    [Export] FastNoiseLite cell_value_noise;
    
     public int SubdivideLevels = 1;
     
@@ -27,9 +29,12 @@ public partial class TerrainChunk : Node3D
     public float TargetSubdivideArea {get; set;} = 1;
 
     float maxHeight = 0f;
+    float platWidth = 0f;
+    Vector2 maxUV = new();
     Vector3 meshCenter = new Vector3();
     float baseWidthIncrease = 2f;
     
+    Dictionary<float, float> NoiseCellValueDistortionMap = new();
 
     
     
@@ -47,6 +52,7 @@ public partial class TerrainChunk : Node3D
         var width = poly.Rect.Size.X;
         var height = poly.Rect.Size.Y;  
         maxHeight = height;
+        platWidth = width;
 
         var points2d = new List<Vector2>()
         {
@@ -115,8 +121,30 @@ public partial class TerrainChunk : Node3D
         foreach (var edge in subTopEdges)
         {
             accumPerimeter += edge.GetLen();
-            topVertPerimMap[edge.EndVert] = accumPerimeter;            
+            topVertPerimMap[edge.EndVert] = accumPerimeter;
+
+            // make one noise check per meter to find cells and assign heights
+            
+            
+            var curCell = 0f;
+            var widthAdd = 0f;
+            var widthAddPerCell = (float)GD.RandRange(0.1, 0.15);
+
+            for (int i = 0; i < height; i++)
+            {
+                var noiseCoords = new Vector2(accumPerimeter, (height - i) );
+                var cellVal = cell_value_noise.GetNoise2Dv(noiseCoords);
+                if (curCell != cellVal)
+                {
+                    widthAdd += (float)GD.RandRange(0.3, 0.5);
+                    curCell = cellVal;
+                    NoiseCellValueDistortionMap[curCell] = widthAdd;
+                }
+                
+            }            
         }
+
+        maxUV = new Vector2(accumPerimeter, maxHeight);
         
         var topVerts = topVertPerimMap.Keys.ToList();
         var allVerts = meshTool.GetVertices();
@@ -130,7 +158,7 @@ public partial class TerrainChunk : Node3D
             for (int j = 0; j < topVerts.Count; j++)
             {
                 var topVert = topVerts[j];
-                var topVec2 = new Vector2(topVert.Position.X, topVert.Position.Y);
+                var topVec2 = new Vector2(topVert.Position.X, topVert.Position.Z);
                 var dist2 = topVec2.DistanceSquaredTo(vec2);
                 if (dist2 < closestDist)
                 {
@@ -157,10 +185,27 @@ public partial class TerrainChunk : Node3D
 
     private void ApplyNoise(PolyVertex vert, Vector2 noiseCords, Vector3 relativeCenter)
     {
+        const float widthIncreaseRate = 0.15f;
+        float heightDiffFromPlat = maxHeight - vert.Position.Y;
+        float widthAdd = widthIncreaseRate * heightDiffFromPlat;
+
+        float noiseHeightMult = 0.5f;
+
         var normal = (vert.Position - relativeCenter).Normalized();
-        var noiseVal = noise.GetNoise2D(noiseCords.X, noiseCords.Y);
-        GD.Print(noiseVal);
-        vert.Position += normal * Math.Abs(noiseVal) * 1;
+        // var newPos = vert.Position + (normal * widthAdd);
+        
+        // var noiseVal = noise.GetNoise2D(noiseCords.X, noiseCords.Y * noiseHeightMult);
+        // noiseVal = noise.GetNoise3Dv(ToGlobal(vert.Position));
+
+        var noiseCell = cell_value_noise.GetNoise2Dv(noiseCords );
+        if (NoiseCellValueDistortionMap.TryGetValue(noiseCell, out float value))
+        {
+            vert.Position += normal * value;
+        }
+        
+        // noiseVal = (noiseVal + 1) / 2;
+        // vert.Position += normal * ( widthAdd + noiseVal) ;
+        // vert.Color = new Godot.Color(noiseVal, noiseVal, noiseVal, 1);
     }
 
 

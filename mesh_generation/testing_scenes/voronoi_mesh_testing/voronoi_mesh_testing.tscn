@@ -1,0 +1,17 @@
+[gd_scene load_steps=5 format=3 uid="uid://5y16eh6oc7ua"]
+
+[ext_resource type="PackedScene" uid="uid://dkvgp8fel4p1h" path="res://common/water/scenes/TestingEnviroment.tscn" id="1_tap2q"]
+[ext_resource type="Script" uid="uid://bw4hn4fsl3lvr" path="res://mesh_generation/testing_scenes/voronoi_mesh_testing/VoronoiMeshTesting.cs" id="1_wwr0f"]
+[ext_resource type="PackedScene" uid="uid://bmvx7wkwxncco" path="res://mesh_generation/voronoi_mesh/voronoi_mesh.tscn" id="2_nr2kl"]
+[ext_resource type="Script" uid="uid://8vyuhyx0xogt" path="res://addons/freecam_3D/freecam.gd" id="2_ptmoi"]
+
+[node name="VoronoiMeshTesting" type="Node3D"]
+script = ExtResource("1_wwr0f")
+VoronoiMeshScene = ExtResource("2_nr2kl")
+
+[node name="TestingEnviroment" parent="." instance=ExtResource("1_tap2q")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.46794)
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.2222)
+script = ExtResource("2_ptmoi")

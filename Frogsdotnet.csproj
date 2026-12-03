@@ -4,4 +4,7 @@
     <CodeAnalysisRuleSet>c:\Users\selki\Documents\Godot_4.4_csharp\projects\frogsdotnet\.vscode\ruleset.xml</CodeAnalysisRuleSet>
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SharpVoronoiLib" Version="1.3.0" />
+  </ItemGroup>
 </Project>

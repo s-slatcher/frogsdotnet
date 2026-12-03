@@ -104,6 +104,7 @@ public partial class PolygonMeshTool : GodotObject
         List<Vector3> mesh_verts = new();
         List<int> mesh_indices = new();
         List<Vector3> mesh_norms = new();
+        List<Color> mesh_colors = new();
 
         // for each face:
         // tries to index each vert in master list
@@ -156,7 +157,7 @@ public partial class PolygonMeshTool : GodotObject
 
             var facePositions = faceVerts.Select(v => v.Position).ToList();
 
-            var triangles = GeometryUtils.TriangulateFace3D(facePositions);
+            var triangles = GeometryUtils.TriangulateFace3D(facePositions, true);
             foreach (var intArr in triangles)
             {
                 IndexTriangle(faceVerts[intArr[0]], faceVerts[intArr[1]], faceVerts[intArr[2]]);
@@ -176,6 +177,7 @@ public partial class PolygonMeshTool : GodotObject
         meshArray[(int)Mesh.ArrayType.Normal] = mesh_norms.ToArray();
         meshArray[(int)Mesh.ArrayType.Index] = mesh_indices.ToArray();
         meshArray[(int)Mesh.ArrayType.TexUV] = verts.Select(v => v.UV).ToArray();
+        meshArray[(int)Mesh.ArrayType.Color] = verts.Select(v => v.Color).ToArray();
 
         var arrMesh = new ArrayMesh();
         arrMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, meshArray);

@@ -18,7 +18,7 @@ public partial class NewTerrainTesting : Node3D
     [Export] public bool GenerateTerrainButton
     {
         get {return false;}
-        set {OnGenerateTerrain();}
+        set { CallDeferred("OnGenerateTerrain");}
     }
 
     GeometryUtils gu = new();
@@ -70,9 +70,10 @@ public partial class NewTerrainTesting : Node3D
 
     public void GeneratePolyTerrainChunk(NormalPoly norm)
     {
-        
+        GD.Print(IsInsideTree());
         var terrainChunk = (TerrainChunk)terrainScene.Instantiate();
         AddChild(terrainChunk);
+        GD.Print(terrainChunk.IsInsideTree());
         terrainChunk.TargetSubdivideArea = SubdivideTargetArea;
         terrainChunk.RoundingDistance = RoundingDistance;
         terrainChunk.RoundingToleranceDegrees = RoundingToleranceDegrees;

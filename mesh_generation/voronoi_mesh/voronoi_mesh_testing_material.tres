@@ -1,0 +1,8 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3 uid="uid://b0tl0jmmgmim6"]
+
+[ext_resource type="Shader" uid="uid://ccsmmcuryaw0q" path="res://mesh_generation/voronoi_mesh/voronoi_mesh.gdshader" id="1_imm53"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_imm53")
+shader_parameter/stone_color = Color(0.419813, 0.419813, 0.419813, 1)
