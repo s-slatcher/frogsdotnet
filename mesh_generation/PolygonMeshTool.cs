@@ -35,17 +35,7 @@ public partial class PolygonMeshTool : GodotObject
 
 
 
-    // new system for face validation
-    private List<HalfEdge> unresolvedEdgeList = new();
-    
-    
-
-
-
-
-
-
-
+   
 
 
     public HalfEdge GetStandaloneEdge(Vector3 posStart, Vector3 posEnd)
@@ -80,7 +70,7 @@ public partial class PolygonMeshTool : GodotObject
         return nextEdge;
     }
 
-    public HalfEdge ConnectEdges(HalfEdge edgeA, HalfEdge edgeB)
+    public HalfEdge ConnectEdges(HalfEdge edgeA, HalfEdge edgeB, bool forceFaceResolve = true)
     {
         var connectEdge = new HalfEdge(edgeA.EndVert, edgeB.StartVert);
         connectEdge.SetTwinEdge();
@@ -91,56 +81,19 @@ public partial class PolygonMeshTool : GodotObject
 
         // new face resolve will set a new face for each set of edges
 
-        ResolveConnectEdgeFace(connectEdge);
-        ResolveConnectEdgeFace(connectEdge.TwinEdge);
+        // ResolveConnectEdgeFace(connectEdge);
+        // ResolveConnectEdgeFace(connectEdge.TwinEdge);
 
 
-        // unresolvedEdgeList.Add(connectEdge); 
-        // unresolvedEdgeList.Add(connectEdge.TwinEdge); 
-        // call the face generator after each connection
-        // if (forceFaceResolve) ResolveFaces();
+        unresolvedEdgeList.Add(connectEdge); 
+        unresolvedEdgeList.Add(connectEdge.TwinEdge); 
+        if (forceFaceResolve) ResolveFaces();
 
 
         return connectEdge;
     }
 
-    private bool ResolveConnectEdgeFace(HalfEdge edge)
-    {
-        var prevFace = edge.PrevEdge.Face;
-        var nextFace = edge.PrevEdge.Face;
-        bool sharedFace = prevFace == nextFace && prevFace != null;
-        
-
-        // first check if shared -- if so, a face resolve will be run 
-        if (sharedFace)
-        {
-            
-            var face = ResolveFaceFromEdge(edge);
-            if (faceSmoothGroupMap.TryGetValue(face, out int smoothingGroup));
-            IndexFace(face, smoothingGroup);
-            return true;
-        }
-        // if not same, set the three immediately connected edges the same face so the next connection that completes will recognize them as resolvable 
-        else
-        {
-            // face is temp and won't be indexed
-            var face = Face.FaceFromInitialEdge(edge.PrevEdge);
-            face.AddEdgeToEnd(edge);
-            face.AddEdgeToEnd(edge.NextEdge);
-            return false;
-            
-        }
-
-
-    }
-
-    private void IndexFace(Face face, int smoothingGroup = 0)
-    {
-        faces.Add(face);
-        SetFaceSmoothingGroup(face, smoothingGroup);
-        
-    }
-
+  
 
     private Face ResolveFaceFromEdge(HalfEdge edge)
     {
@@ -161,12 +114,7 @@ public partial class PolygonMeshTool : GodotObject
 
 
 
-    public void SetFaceSmoothingGroup(Face face, int group)
-    {
-        if (smoothingGroups.TryGetValue(group, out var faceSet)) faceSet.Add(face);
-        else smoothingGroups[group] = [face];
-        faceSmoothGroupMap[face] = group;
-    }
+    
   
     public ArrayMesh GetMesh()
     {
@@ -271,8 +219,8 @@ public partial class PolygonMeshTool : GodotObject
 
         
 
-        // if (nextEdge.Face != null ) RemoveFace(nextEdge.Face);
-        // if (prevEdge.Face != null) RemoveFace(prevEdge.Face);
+        if (nextEdge.Face != null ) RemoveFace(nextEdge.Face);
+        if (prevEdge.Face != null) RemoveFace(prevEdge.Face);
 
 
         prevEdge.SetNextEdge(nextEdge);
@@ -286,17 +234,12 @@ public partial class PolygonMeshTool : GodotObject
     }
 
 
-    // public void RemoveFace(Face face)
-    // {
-    //     if (faces.Remove(face)) foreach (var edge in face.EdgeList) edge.Face = null;
-    // }
-
-    public void DeIndexFace(Face face)
+    public void RemoveFace(Face face)
     {
-        faces.Remove(face);
-        smoothingGroups[faceSmoothGroupMap[face]].Remove(face);
+        if (faces.Remove(face)) foreach (var edge in face.EdgeList) edge.Face = null;
     }
 
+    
 
     public void ResolveFaces()
     {
@@ -363,7 +306,7 @@ public partial class PolygonMeshTool : GodotObject
 
     private List<Face> SubdivideFace(Face face)
     {
-        DeIndexFace(face); 
+        RemoveFace(face); 
 
         var edges = face.GetEdges();
         var lens = new Dictionary<HalfEdge, float>();
