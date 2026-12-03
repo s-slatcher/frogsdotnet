@@ -42,12 +42,12 @@ public partial class TerrainChunk : Node3D
     public override void _Ready()
     {
         base._Ready();
+        
     }
 
 
     public void SetPolygon(NormalPoly poly)
     {
-        var floorFace = new Face();
 
         var width = poly.Rect.Size.X;
         var height = poly.Rect.Size.Y;  
@@ -104,7 +104,7 @@ public partial class TerrainChunk : Node3D
         {
             var botEdge = botEdges[i];
             var topEdge = topEdges[i];
-            meshTool.ConnectEdges(botEdge, topEdge, false);
+            meshTool.ConnectEdges(botEdge, topEdge);
         }
         meshTool.ResolveFaces();
 
@@ -229,7 +229,12 @@ public partial class TerrainChunk : Node3D
         }
     }
 
-    List<Face> FacesFromPointList(List<Vector3> points)
+    /// <summary>
+    /// 
+    /// </summary>
+    /// <param name="points"></param>
+    /// <returns> HalfEdge used to initialize the face</returns>
+    HalfEdge ConnectPointsAsEdges(List<Vector3> points)
     {
 
         var initEdge = meshTool.GetStandaloneEdge(points[0], points[1]);
@@ -246,7 +251,7 @@ public partial class TerrainChunk : Node3D
         Debug.Assert(lastEdge.NextEdge == initEdge.PrevEdge);
         Debug.Assert(initEdge.TwinEdge.NextEdge == lastEdge.TwinEdge.PrevEdge);
         
-        return [initEdge.Face, initEdge.TwinEdge.Face];
+        return initEdge;
     }
 
 

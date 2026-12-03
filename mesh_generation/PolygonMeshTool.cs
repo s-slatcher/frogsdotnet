@@ -14,6 +14,8 @@ using System.Diagnostics;
 using System.ComponentModel.DataAnnotations;
 using System.Runtime.InteropServices.Marshalling;
 using System.Runtime.CompilerServices;
+using System.Net;
+using System.Threading;
 
 public partial class PolygonMeshTool : GodotObject
 {
@@ -26,23 +28,24 @@ public partial class PolygonMeshTool : GodotObject
     List<Face> initFrontFaces = new();
     List<Face> initBackFaces = new();
 
-    List<HalfEdge> frontOutline = new();
-    List<HalfEdge> backOutline = new();
+    private NormalPoly normPoly;
 
-    public HalfEdge OriginalEdgeSample;
+    private List<HalfEdge> unresolvedEdgeList = new();
     
-    private bool hasExtruded = false;
 
-    NormalPoly normPoly;
 
-    Aabb aabb;
 
     // new system for face validation
     private List<HalfEdge> unresolvedEdgeList = new();
     
     
 
-    public Aabb GetAabb() => aabb;
+
+
+
+
+
+
 
 
     public HalfEdge GetStandaloneEdge(Vector3 posStart, Vector3 posEnd)
@@ -57,6 +60,9 @@ public partial class PolygonMeshTool : GodotObject
         vertices.Add(newEdge.EndVert);
         newEdge.SetTwinEdge();
 
+        newEdge.Face = Face.FaceFromInitialEdge(newEdge);  
+        newEdge.TwinEdge.Face = Face.FaceFromInitialEdge(newEdge.TwinEdge);  
+
         return newEdge;
     }
 
@@ -69,10 +75,12 @@ public partial class PolygonMeshTool : GodotObject
         vertices.Add(nextVert);
         SetEdgeAsNext(prevEdge, nextEdge);
 
+
+
         return nextEdge;
     }
 
-    public HalfEdge ConnectEdges(HalfEdge edgeA, HalfEdge edgeB, bool forceFaceResolve = true)
+    public HalfEdge ConnectEdges(HalfEdge edgeA, HalfEdge edgeB)
     {
         var connectEdge = new HalfEdge(edgeA.EndVert, edgeB.StartVert);
         connectEdge.SetTwinEdge();
@@ -81,16 +89,84 @@ public partial class PolygonMeshTool : GodotObject
         SetEdgeAsNext(edgeA, connectEdge);
         SetEdgeAsNext(connectEdge, edgeB);
 
+        // new face resolve will set a new face for each set of edges
 
-        unresolvedEdgeList.Add(connectEdge); 
-        unresolvedEdgeList.Add(connectEdge.TwinEdge); 
+        ResolveConnectEdgeFace(connectEdge);
+        ResolveConnectEdgeFace(connectEdge.TwinEdge);
 
+
+        // unresolvedEdgeList.Add(connectEdge); 
+        // unresolvedEdgeList.Add(connectEdge.TwinEdge); 
         // call the face generator after each connection
-        if (forceFaceResolve) ResolveFaces();
+        // if (forceFaceResolve) ResolveFaces();
 
 
         return connectEdge;
-    } 
+    }
+
+    private bool ResolveConnectEdgeFace(HalfEdge edge)
+    {
+        var prevFace = edge.PrevEdge.Face;
+        var nextFace = edge.PrevEdge.Face;
+        bool sharedFace = prevFace == nextFace && prevFace != null;
+        
+
+        // first check if shared -- if so, a face resolve will be run 
+        if (sharedFace)
+        {
+            
+            var face = ResolveFaceFromEdge(edge);
+            if (faceSmoothGroupMap.TryGetValue(face, out int smoothingGroup));
+            IndexFace(face, smoothingGroup);
+            return true;
+        }
+        // if not same, set the three immediately connected edges the same face so the next connection that completes will recognize them as resolvable 
+        else
+        {
+            // face is temp and won't be indexed
+            var face = Face.FaceFromInitialEdge(edge.PrevEdge);
+            face.AddEdgeToEnd(edge);
+            face.AddEdgeToEnd(edge.NextEdge);
+            return false;
+            
+        }
+
+
+    }
+
+    private void IndexFace(Face face, int smoothingGroup = 0)
+    {
+        faces.Add(face);
+        SetFaceSmoothingGroup(face, smoothingGroup);
+        
+    }
+
+
+    private Face ResolveFaceFromEdge(HalfEdge edge)
+    {
+        var face = Face.FaceFromInitialEdge(edge);
+        var cur = edge.NextEdge;
+        while (cur != edge)
+        {
+            face.AddEdgeToEnd(cur);
+            cur = cur.NextEdge;
+        }
+        return face;
+    }
+
+    // public HalfEdge ConnectEdge(HalfEdge connectEdge)
+    // {
+
+    // }
+
+
+
+    public void SetFaceSmoothingGroup(Face face, int group)
+    {
+        if (smoothingGroups.TryGetValue(group, out var faceSet)) faceSet.Add(face);
+        else smoothingGroups[group] = [face];
+        faceSmoothGroupMap[face] = group;
+    }
   
     public ArrayMesh GetMesh()
     {
@@ -193,20 +269,34 @@ public partial class PolygonMeshTool : GodotObject
         var prevNextOrTwin = prevEdge.NextEdge ?? prevEdge.TwinEdge;
         var nextPrevOrTwin = nextEdge.PrevEdge ?? nextEdge.TwinEdge;
 
+        
 
-        if (nextEdge.Face != null ) RemoveFace(nextEdge.Face);
-        if (prevEdge.Face != null) RemoveFace(prevEdge.Face);
+        // if (nextEdge.Face != null ) RemoveFace(nextEdge.Face);
+        // if (prevEdge.Face != null) RemoveFace(prevEdge.Face);
 
 
         prevEdge.SetNextEdge(nextEdge);
         nextPrevOrTwin.SetNextEdge(prevNextOrTwin);
+
+        if (prevEdge.Face != null && prevEdge.Face.IsValid)
+        {
+            
+        }
+    
     }
 
 
-    public void RemoveFace(Face face)
+    // public void RemoveFace(Face face)
+    // {
+    //     if (faces.Remove(face)) foreach (var edge in face.EdgeList) edge.Face = null;
+    // }
+
+    public void DeIndexFace(Face face)
     {
-        if (faces.Remove(face)) foreach (var edge in face.EdgeList) edge.Face = null;
+        faces.Remove(face);
+        smoothingGroups[faceSmoothGroupMap[face]].Remove(face);
     }
+
 
     public void ResolveFaces()
     {
@@ -273,7 +363,7 @@ public partial class PolygonMeshTool : GodotObject
 
     private List<Face> SubdivideFace(Face face)
     {
-        RemoveFace(face);   
+        DeIndexFace(face); 
 
         var edges = face.GetEdges();
         var lens = new Dictionary<HalfEdge, float>();
@@ -319,12 +409,12 @@ public partial class PolygonMeshTool : GodotObject
             subEdge2 = subEdge2.NextEdge;
         }
 
-        var newEdge = ConnectEdges(subEdge1, subEdge2, true);
-        return
-        [
-            newEdge.Face,
-            newEdge.TwinEdge.Face
-        ];
+        var newEdge = ConnectEdges(subEdge1, subEdge2);
+        var newFaces = new List<Face>(){newEdge.Face, newEdge.TwinEdge.Face};
+
+        
+
+        return newFaces;
 
         
     }
