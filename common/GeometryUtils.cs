@@ -123,7 +123,7 @@ public partial class GeometryUtils : GodotObject
 
     public static Vector2? GetLineIntersectOrNull(Vector2 pA, Vector2 dirA, Vector2 pB, Vector2 dirB)
     {
-        float dotProd = (dirA.Normalized()).Dot(dirB.Normalized());
+        float dotProd = dirA.Normalized().Dot(dirB.Normalized());
         bool isParallelApprox = Math.Abs(dotProd) > 0.999f;
         if (isParallelApprox) return null;
         return (Vector2)Geometry2D.LineIntersectsLine(pA, dirA, pB, dirB);
@@ -172,8 +172,7 @@ public partial class GeometryUtils : GodotObject
     }
 
     public Vector2[] PolygonFromRect(Rect2 rect)
-    {
-        
+    { 
         Vector2[] vecArray = [
             rect.Position,
             rect.Position + new Vector2(rect.Size.X, 0),
@@ -798,18 +797,39 @@ public partial class GeometryUtils : GodotObject
 
     }
 
-    public static List<int[]> TriangulateFace3D(List<Vector3> points, bool useDelauney = false)
+    public static List<int[]> TriangulateFace3D(List<Vector3> points, Vector3 faceNormal, bool useDelauney = false)
     {
         Debug.Assert(points.Count > 2);
 
         // make tri with first 3 points (assumes any 3 points are representative, not true if all edges aren't coplanar)
-        var tri3D = new Vector3[]
-        {
-          points[0], points[1], points[2]  
-        };
+
+        // var tri3D = new Vector3[]
+        // {
+        //   points[0], points[1], points[2]  
+        // };
+
+        // grabs three points making sure they are not co-linnear
+        // var tri3D = new List<Vector3>(){points[0], points[1]};
+        // var vecA = tri3D[1] - tri3D[0];
+
+        // for (int i = 2; i < points.Count; i++)
+        // {
+        //     var vecB = points[i] - tri3D[1] ;
+        //     if (float.Abs(vecB.Dot(vecA) - 1) < 0.01f) continue;
+        //     else
+        //     {
+        //         tri3D.Add(points[i]);
+        //         break;
+        //     }     
+
+        // }
+        // if (tri3D.Count < 3) return new();
         
+
+
         // find axis with highest absolute value
-        var norm = GetTriNormal(tri3D);
+        // var norm = GetTriNormal(tri3D.ToArray());
+        var norm = faceNormal;
         var indexedNormVector = new List<float>(){norm.X, norm.Y, norm.Z};
         var maxNormAxisIndex = 0;
         for (int i = 0; i < 3; i++)
@@ -820,13 +840,10 @@ public partial class GeometryUtils : GodotObject
             }
         }
         
-        // chatgpt solution for checking if winding order was reversed by the 2d-3d projection 
-        bool projectionIsNegative =
-        indexedNormVector[maxNormAxisIndex] *
-        (maxNormAxisIndex == 1 ? -1 : 1) < 0;
-        
+ 
         var flatFace = new List<Vector2>();
 
+        // todo: put in "flatten" function
         if (maxNormAxisIndex == 0) foreach(var p in points) flatFace.Add(new Vector2(p.Y, p.Z));
         else if (maxNormAxisIndex == 1) foreach(var p in points) flatFace.Add(new Vector2(p.X, p.Z));
         else foreach(var p in points) flatFace.Add(new Vector2(p.X, p.Y));
@@ -841,13 +858,31 @@ public partial class GeometryUtils : GodotObject
         {
             trianglesArr =  Geometry2D.TriangulatePolygon(flatFace.ToArray());
         }
+
+        if (trianglesArr.Length == 0)
+        {
+            GD.Print("triangulation failed");
+            return new();
+
+        }
+
+
+        var sampleTri3D = new Vector3[]
+        {
+            points[trianglesArr[0]], points[trianglesArr[1]], points[trianglesArr[2]]
+        };
+
+        if ( ! (GetTriNormal(sampleTri3D.ToArray()).Dot(norm) < 0) ) Array.Reverse(trianglesArr); 
+        
+        
+
+        
         
 
         // make sure winding order is accurate
 
         
 
-        if (projectionIsNegative) trianglesArr = trianglesArr.Reverse().ToArray();
 
         return trianglesArr.Chunk(3).ToList();
         

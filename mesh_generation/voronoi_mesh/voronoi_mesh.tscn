@@ -7,5 +7,6 @@
 script = ExtResource("1_4rxgc")
 material = ExtResource("2_8mjuc")
 meshInst = NodePath("MeshInstance3D")
+AvgSiteDensity = 0.5
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="."]

@@ -13,13 +13,13 @@ public partial class TriangulationTest : Node2D
         var p4 = Vector3.Zero;
         points = [p1,p2,p3,p4];
 
-        var tris = GeometryUtils.TriangulateFace3D(points);
+        // var tris = GeometryUtils.TriangulateFace3D(points);
 
-        foreach (var tri in tris)
-        {
-            GD.Print("tri: ");
-            foreach (var index in tri) GD.Print(points[index]);
-        }
+        // foreach (var tri in tris)
+        // {
+        //     GD.Print("tri: ");
+        //     foreach (var index in tri) GD.Print(points[index]);
+        // }
 
 
     }

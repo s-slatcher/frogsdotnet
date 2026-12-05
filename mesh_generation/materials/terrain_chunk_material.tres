@@ -113,17 +113,16 @@ void vertex() {
 	uv1_power_normal /= dot(uv1_power_normal, vec3(1.0));
 	uv1_triplanar_pos *= vec3(1.0, -1.0, 1.0);
 
-	if ( abs(NORMAL.y) < 0.9)
-	{
+	
 		vec3 stretch_pos = uv1_triplanar_pos;
 		stretch_pos.y *= wave_height_ratio;
 
 		float squished_wave_scale = wave_scale - (wave_scale * side_wave_factor * abs(1. - NORMAL.z) );
 		float wave_tex = triplanar_texture_b(wavey_distort_noise, uv1_power_normal, stretch_pos).r;
 		if (allow_wave_subtract) wave_tex = (wave_tex - 0.5) * 2.;
-		vec3 y_flat_normal = NORMAL * vec3(1,0,1);
-		VERTEX += y_flat_normal * wave_tex * squished_wave_scale;
-	}
+		//vec3 y_flat_normal = NORMAL * vec3(1,0,1);
+		VERTEX += NORMAL * wave_tex * squished_wave_scale;
+	
 
 	vertex_pos = VERTEX;
 }
@@ -200,7 +199,7 @@ noise = SubResource("FastNoiseLite_3tkog")
 
 [sub_resource type="FastNoiseLite" id="FastNoiseLite_rylqs"]
 noise_type = 0
-frequency = 0.05
+frequency = 0.1384
 fractal_octaves = 2
 
 [sub_resource type="NoiseTexture2D" id="NoiseTexture2D_aargb"]
@@ -220,8 +219,8 @@ shader_parameter/UVTestImage = ExtResource("1_rylqs")
 shader_parameter/large_cell_noise = SubResource("NoiseTexture2D_rylqs")
 shader_parameter/large_cell_color = Color(0, 0, 0, 1)
 shader_parameter/wavey_distort_noise = SubResource("NoiseTexture2D_aargb")
-shader_parameter/wave_scale = 0.0
-shader_parameter/wave_height_ratio = 0.01
+shader_parameter/wave_scale = 0.46
+shader_parameter/wave_height_ratio = 0.935
 shader_parameter/wave_quantize_step = 0.5
 shader_parameter/side_wave_factor = 0.0
 shader_parameter/allow_wave_subtract = false

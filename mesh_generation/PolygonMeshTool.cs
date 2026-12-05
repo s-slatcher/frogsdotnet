@@ -66,7 +66,6 @@ public partial class PolygonMeshTool : GodotObject
         SetEdgeAsNext(prevEdge, nextEdge);
 
 
-
         return nextEdge;
     }
 
@@ -163,25 +162,34 @@ public partial class PolygonMeshTool : GodotObject
             // start by getting all edges including children
             var faceEdges = face.GetEdges();
             var faceVerts = new List<PolyVertex>();
+            var faceVertsUnstitched = new List<Vector3>();
             foreach(var edge in faceEdges)
             {
+                
                 if (edge.HasTwin() && edge.TwinEdge.HasChildren())
                 {
                     // stitch in vertices of twin edge if it has been subdivide more
                     var allTwinChildVerts = edge.TwinEdge.GetChildVerticesRecursive();
-                    allTwinChildVerts.Reverse();
                     allTwinChildVerts.RemoveAt(allTwinChildVerts.Count - 1);
+                    
+                    allTwinChildVerts.Reverse();
+                   
+                   
+                    
                     faceVerts.AddRange(allTwinChildVerts);
                 }
                 else
                 {
-                    faceVerts.Add(edge.StartVert);
-                }
+                    faceVerts.Add(edge.EndVert);
+                }                    
+
+                faceVertsUnstitched.Add(edge.EndVert.Position);
+
             }
 
             var facePositions = faceVerts.Select(v => v.Position).ToList();
 
-            var triangles = GeometryUtils.TriangulateFace3D(facePositions, true);
+            var triangles = GeometryUtils.TriangulateFace3D(facePositions, GeometryUtils.GetTriNormal(faceVertsUnstitched.ToArray()));
             foreach (var intArr in triangles)
             {
                 IndexTriangle(faceVerts[intArr[0]], faceVerts[intArr[1]], faceVerts[intArr[2]]);
@@ -263,7 +271,7 @@ public partial class PolygonMeshTool : GodotObject
                 curEdge = curEdge.NextEdge;
                 if (curEdge == null )
                 {
-                    GD.Print("no next edge found");
+                    // GD.Print("no next edge found");
                     break;
                 }
 
@@ -295,10 +303,8 @@ public partial class PolygonMeshTool : GodotObject
             qPos++;
             var customMaxArea = maxArea;
             var absNormY = float.Abs(face.Normal.Y);
-            if (absNormY > 0.5) customMaxArea *= 5;
-            if (face.Normal.Z > 0.5) customMaxArea *= 5;
             
-            if (face.Area > customMaxArea) subdivideQueue.AddRange(SubdivideFace(face));
+            if (face.Area > maxArea) subdivideQueue.AddRange(SubdivideFace(face));
         } 
         
         

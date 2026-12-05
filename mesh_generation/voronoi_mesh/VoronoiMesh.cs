@@ -18,7 +18,7 @@ public partial class VoronoiMesh : Node3D
 
     [Export] public float Width = 50;
     [Export] public float Height = 30;
-    [Export] public float AvgSiteDensity = 0.75f; // sites per meter squared
+    [Export] public float AvgSiteDensity = 0.3f; // sites per meter squared
     [Export] public float MaxSiteRandomness = 0.3f;
     [Export] public float SkipSeedChance = 0.2f;
     [Export] public float shrinkPercentage = 0.2f;
@@ -53,7 +53,7 @@ public partial class VoronoiMesh : Node3D
         {
             for (int j = 0; j < columnsRows.Y; j++)
             {
-                var customSkipChance = 0.9f * (1 - Math.Pow(j / Height, 0.5));
+                var customSkipChance = 0.99f * ( 1 - Math.Pow(j / Height, 0.5));
                 if (rng.Randf() < customSkipChance) continue;  
                 var gridCorner = gridSize * new Vector2(i,j);
                 var gridCenter = gridCorner + (gridSize/2);
@@ -85,42 +85,28 @@ public partial class VoronoiMesh : Node3D
         Dictionary<HalfEdge, (Vector3, Vector3)> twinMatch = new();
 
         Dictionary<VoronoiPoint, PolyVertex> vorPointToVertex = new();
-        PolyVertex GetVorpointAsVertex(VoronoiPoint point)
-        {
-            if (vorPointToVertex.TryGetValue(point, out var vertex))
-            {
-                return vertex;
-            }
-            else
-            {
-                var pos = new Vector3((float)point.X, (float)point.Y, 0);
-                var vert = new PolyVertex(pos);
-                vorPointToVertex[point] = vert;
-                return vert;
-            }
-
-            
-        }
+       
 
         foreach(var site in vorSites)
         {
             BuildFaceFromSite(site);
             var center = new Vector3((float)site.Centroid.X, (float)site.Centroid.Y, 0);
             
+            var maxExtrude = Height * 0.5f;
             var verts = SiteToFaceMap[site].GetVerts();
             
-            var metersFromTop = Height - center.Y;
-            var extrudePerMeter = - 0.5f;
-            if (metersFromTop > 6) metersFromTop = 6;
-            
+            var heightScore = 1 - float.Pow(center.Y / Height, 0.5f );            
+            var randJitter = rng.Randf() * 0.1f;
+
             foreach (var v in verts)
             {
-                v.Position.Z = extrudePerMeter * metersFromTop;
+                
+                v.Position.Z = maxExtrude * heightScore  + randJitter;
                 
             }
         }
 
-        // polyTool.SubdivideMesh(0.5f);
+        polyTool.SubdivideMesh(0.25f);
 
         var siteVertCount = vorSites.SelectMany(site => SiteToFaceMap[site].GetVerts()).Count();
         var toolVertCount = polyTool.GetVertices().Count;
@@ -129,7 +115,7 @@ public partial class VoronoiMesh : Node3D
         // vertex extrusion 
         
 
-        
+        // polyTool.SubdivideMesh(0.5f);
         meshInst.Mesh = polyTool.GetMesh();
         meshInst.MaterialOverride = material;
         

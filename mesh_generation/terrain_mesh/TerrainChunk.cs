@@ -229,12 +229,8 @@ public partial class TerrainChunk : Node3D
         }
     }
 
-    /// <summary>
-    /// 
-    /// </summary>
-    /// <param name="points"></param>
-    /// <returns> HalfEdge used to initialize the face</returns>
-    HalfEdge ConnectPointsAsEdges(List<Vector3> points)
+   
+    List<Face> FacesFromPointList(List<Vector3> points)
     {
 
         var initEdge = meshTool.GetStandaloneEdge(points[0], points[1]);
@@ -246,12 +242,12 @@ public partial class TerrainChunk : Node3D
             lastEdge = meshTool.CreateNextEdge(lastEdge, nextP);
         }
 
-        meshTool.ConnectEdges(lastEdge, initEdge);
+        meshTool.ConnectEdges(lastEdge, initEdge, true);
 
         Debug.Assert(lastEdge.NextEdge == initEdge.PrevEdge);
         Debug.Assert(initEdge.TwinEdge.NextEdge == lastEdge.TwinEdge.PrevEdge);
         
-        return initEdge;
+        return [initEdge.Face, initEdge.TwinEdge.Face];
     }
 
 
