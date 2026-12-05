@@ -211,9 +211,9 @@ noise = SubResource("FastNoiseLite_rylqs")
 [resource]
 render_priority = 0
 shader = SubResource("Shader_3hu5b")
-shader_parameter/UseFragNormals = true
+shader_parameter/UseFragNormals = false
 shader_parameter/ColorWithNormals = false
-shader_parameter/TestUVWithTexture = true
+shader_parameter/TestUVWithTexture = false
 shader_parameter/ColorFromVertex = false
 shader_parameter/UVTestImage = ExtResource("1_rylqs")
 shader_parameter/large_cell_noise = SubResource("NoiseTexture2D_rylqs")
