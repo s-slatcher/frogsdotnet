@@ -6,7 +6,7 @@
 code = "// NOTE: Shader automatically converted from Goddot Engine 4.4.1.stable.mono's StandardMaterial3D.
 
 shader_type spatial;
-render_mode depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+render_mode blend_mix, world_vertex_coords, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
 group_uniforms debug;
 uniform bool UseFragNormals = false;
@@ -20,7 +20,6 @@ group_uniforms large_cell_noise;
 uniform sampler2D large_cell_noise;
 uniform vec4 large_cell_color : source_color;
 group_uniforms;
-
 group_uniforms wavey_distort_noise;
 uniform sampler2D wavey_distort_noise;
 uniform float wave_scale = 1;
@@ -63,8 +62,12 @@ uniform vec3 uv2_scale;
 uniform vec3 uv2_offset;
 
 varying vec3 vertex_pos;
+varying vec3 voronoi_rock_pos;
 varying vec3 vertex_normal;
 varying vec3 normal_color;
+
+const vec3 magic = vec3(0.06711056f, 0.00583715f, 52.9829189f);
+
 
 vec4 color_from_normal(vec3 normal)
 {
@@ -72,9 +75,10 @@ vec4 color_from_normal(vec3 normal)
 
 }
 
-vec3 quantize_pos(vec3 pos, float quantize_step)
-{
-	return vec3(0);
+vec3 hash3(vec3 p) {
+    p = fract(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return fract(p * fract(p.x * p.y * p.z));
 }
 
 vec4 triplanar_texture(sampler2D p_sampler, vec3 p_weights, vec3 p_triplanar_pos) {
@@ -92,11 +96,67 @@ vec4 triplanar_texture_b(sampler2D p_sampler, vec3 p_weights, vec3 p_triplanar_p
 	return samp;
 }
 
+struct vorSite {
+	float d;
+	vec3 pos;
+};
+
+void voronoi_sites(in vec3 position, out vorSite s1, out vorSite s2, out vorSite s3)
+{
+	float local_cell_scale = 0.8f;
+	vec3 cellCorner = floor(position * local_cell_scale);
+	vec3 s_base = cellCorner + hash3(cellCorner);
+
+	s1 = vorSite(1e9, vec3(0));
+	s2 = vorSite(1e9, vec3(0));
+	s3 = vorSite(1e9, vec3(0));
+
+	for(int x = -1; x <= 1; x++)
+	{
+	for (int y = -1; y <= 1; y++)
+	{
+	for (int z = -1; z <= 1; z++)
+	{
+		vec3 adjCorner = cellCorner + vec3(float(x),float(y),float(z));
+		vec3 adjSite = (hash3(adjCorner) + adjCorner) / local_cell_scale;
+
+		// random skipping of some sites to generate bigger cells
+		//if (fract(adjSite.x) < 0.3) continue;
+
+		float dist = distance(adjSite, position);
+
+		if (dist < s1.d)
+		{
+			s3 = s2;
+			s2 = s1;
+			s1 = vorSite(dist, adjSite);
+      } else if (dist < s2.d) {
+         s3 = s2;
+			s2 = vorSite(dist, adjSite);
+		}
+		else if (dist < s3.d)
+		{
+			s3 = vorSite(dist, adjSite);
+		}
+	}}}
+}
+
+void voronoi_projection(in vec3 position, in vorSite site1, in vorSite site2,
+								out vec3 proj_position, out vec3 proj_normal) {
+
+	proj_normal = normalize(site2.pos - site1.pos);
+	float d = 0.5 * dot(proj_normal, site1.pos + site2.pos);
+	float planeDist1 = dot(proj_normal, position) - d;
+	proj_position = position - planeDist1 * proj_normal;
+
+}
+
 void vertex() {
 	vec3 normal = MODEL_NORMAL_MATRIX * NORMAL;
 	vertex_normal = normal;
 	normal_color = color_from_normal(NORMAL).rgb;
 
+// triplanar
 	TANGENT = vec3(0.0, 0.0, -1.0) * abs(normal.x);
 	TANGENT += vec3(1.0, 0.0, 0.0) * abs(normal.y);
 	TANGENT += vec3(1.0, 0.0, 0.0) * abs(normal.z);
@@ -113,18 +173,41 @@ void vertex() {
 	uv1_power_normal /= dot(uv1_power_normal, vec3(1.0));
 	uv1_triplanar_pos *= vec3(1.0, -1.0, 1.0);
 
-	
-		vec3 stretch_pos = uv1_triplanar_pos;
-		stretch_pos.y *= wave_height_ratio;
 
-		float squished_wave_scale = wave_scale - (wave_scale * side_wave_factor * abs(1. - NORMAL.z) );
-		float wave_tex = triplanar_texture_b(wavey_distort_noise, uv1_power_normal, stretch_pos).r;
-		if (allow_wave_subtract) wave_tex = (wave_tex - 0.5) * 2.;
-		//vec3 y_flat_normal = NORMAL * vec3(1,0,1);
-		VERTEX += NORMAL * wave_tex * squished_wave_scale;
-	
+	vec3 stretch_pos = uv1_triplanar_pos;
+	stretch_pos.y *= wave_height_ratio;
+
+	float squished_wave_scale = wave_scale - (wave_scale * side_wave_factor * abs(1. - NORMAL.z) );
+	float wave_tex = triplanar_texture_b(wavey_distort_noise, uv1_power_normal, stretch_pos).r;
+	if (allow_wave_subtract) wave_tex = (wave_tex - 0.5) * 2.;
+	//vec3 y_flat_normal = NORMAL * vec3(1,0,1);
+	VERTEX += NORMAL * wave_tex * squished_wave_scale;
+
+	vorSite s1;
+	vorSite s2;
+	vorSite s3;
+	vec3 voronoi_proj_pos;
+	vec3 voronoi_proj_pos_2;
+	vec3 voronoi_proj_pos_3;
+	vec3 voronoi_proj_norm;
+	vec3 voronoi_proj_norm_2;
+	vec3 voronoi_proj_norm_3;
+
 
 	vertex_pos = VERTEX;
+	//if (length(VERTEX - vec3(15,15,0)) < 6. )
+	//{
+		//// wrap vertex positions backwards
+		//
+		//
+		//float pre_vor_z = VERTEX.z;
+		//voronoi_sites(VERTEX, s1, s2, s3);
+		//voronoi_projection(VERTEX, s1, s2, voronoi_proj_pos, voronoi_proj_norm);
+		//
+		//NORMAL = mix(NORMAL, voronoi_proj_norm, 1);
+		//VERTEX = mix(VERTEX, voronoi_proj_pos, 1);
+	//}
+	voronoi_rock_pos = VERTEX;
 }
 
 vec3 get_flat_normal(vec3 position)
@@ -133,7 +216,6 @@ vec3 get_flat_normal(vec3 position)
 	vec3 dpdy = dFdy(position);
 	vec3 world_normal = normalize(cross(dpdx, dpdy)) * -1.;
 	return world_normal;
-
 }
 
 void fragment() {
@@ -143,14 +225,10 @@ void fragment() {
 	// apply largest layer of rocky cell texture
 	vec4 large_cell_tex = triplanar_texture_b(large_cell_noise, uv1_power_normal, uv1_triplanar_pos);
 	//ALBEDO = mix(ALBEDO, large_cell_color.rgb, large_cell_tex.r);
-
-
-
 	// using flat normals for debug
-	if (UseFragNormals)
-	{
-		NORMAL = (VIEW_MATRIX * vec4(get_flat_normal(vertex_pos), 0.0)).xyz;
-	}
+	vec3 flat_normal = (VIEW_MATRIX * vec4(get_flat_normal(voronoi_rock_pos), 0.0)).xyz;
+	vec3 old_normal = NORMAL;
+	if (UseFragNormals) NORMAL = flat_normal;
 
 
 	float grass_lvl = smoothstep(grass_start_y, grass_full_y_min, vertex_normal.y);
@@ -178,6 +256,25 @@ void fragment() {
 	float roughness_tex = dot(triplanar_texture(texture_roughness, uv1_power_normal, uv1_triplanar_pos), roughness_texture_channel);
 	ROUGHNESS = roughness_tex * roughness;
 
+	//if (depth_fade < 0.001 || depth_fade < fract(magic.z * fract(dot(FRAGCOORD.xy, magic.xy)))) {
+		//discard;
+	//}
+
+	//vec3 vec_to_explode = vertex_pos - vec3(15,15,0);
+	//float dist_from_explode =  length(vec_to_explode);
+	//float explode_rad = 6.;
+	//float alpha_rad = explode_rad - 1.;
+	//float explode_alpha = step(alpha_rad, dist_from_explode);
+	//float voronoi_depth_change = voronoi_rock_pos.z - vertex_pos.z;
+	//float voronoi_alpha_mod = step(0, voronoi_depth_change);
+	//
+	//
+	//float normal_alpha_mod = 1. - smoothstep(0, 0.1, dot(normalize(vec_to_explode), flat_normal	));
+	//
+	//if (abs(dist_from_explode - alpha_rad) < 0.1) ALPHA = normal_alpha_mod;
+	//else ALPHA = explode_alpha;
+	//
+	//ALPHA_SCISSOR_THRESHOLD = 0.99f;
 
 }
 "
@@ -211,18 +308,18 @@ noise = SubResource("FastNoiseLite_rylqs")
 [resource]
 render_priority = 0
 shader = SubResource("Shader_3hu5b")
-shader_parameter/UseFragNormals = false
+shader_parameter/UseFragNormals = true
 shader_parameter/ColorWithNormals = false
-shader_parameter/TestUVWithTexture = false
+shader_parameter/TestUVWithTexture = true
 shader_parameter/ColorFromVertex = false
 shader_parameter/UVTestImage = ExtResource("1_rylqs")
 shader_parameter/large_cell_noise = SubResource("NoiseTexture2D_rylqs")
 shader_parameter/large_cell_color = Color(0, 0, 0, 1)
 shader_parameter/wavey_distort_noise = SubResource("NoiseTexture2D_aargb")
-shader_parameter/wave_scale = 0.46
-shader_parameter/wave_height_ratio = 0.935
-shader_parameter/wave_quantize_step = 0.5
-shader_parameter/side_wave_factor = 0.0
+shader_parameter/wave_scale = 0.0
+shader_parameter/wave_height_ratio = 0.03
+shader_parameter/wave_quantize_step = -0.66
+shader_parameter/side_wave_factor = -6.155
 shader_parameter/allow_wave_subtract = false
 shader_parameter/grass_enabled = true
 shader_parameter/grass_color = Color(7.46027e-07, 0.340827, 0.0871826, 1)

@@ -329,36 +329,12 @@ void vertex() {
 		voronoi_sites(VERTEX, s1, s2, s3);
 		voronoi_projection(VERTEX, s1, s2, voronoi_proj_pos, voronoi_proj_norm);
 
-
 		if (dot(voronoi_proj_norm, NORMAL) < 0.) voronoi_proj_norm *= -1.;
 		if (dot(voronoi_proj_norm_2, voronoi_proj_norm) < 0.) voronoi_proj_norm_2 *= -1.;
 
 
-
-
 		VERTEX = mix(VERTEX, voronoi_proj_pos, local_rockiness);
 		NORMAL = mix(NORMAL, voronoi_proj_norm, local_rockiness);
-
-
-		// color change based on  site
-		// targets every fourth site cell corner
-		//bool s1_unique = fract(s1.pos.x * 10.) < 0.05;
-		//bool s2_unique = fract(s2.pos.x * 10.) < 0.05;
-		//s2_unique = false;
-		//bool face_is_unique = false;
-		//
-		//if (s1_unique || s2_unique) face_is_unique = true;
-		//if (s2.pos.z < pre_vor_z) face_is_unique = false;
-		//
-		//if (face_is_unique) debug_color = vec3(0.1);
-
-
-		//float frac1 = fract(s1.pos.x * 10.);
-		//
-		//float frac_thresh = 0.05;
-		//if (frac1 < frac_thresh){
-			//debug_color = vec3(0.4);
-		//}
 
 	}
 

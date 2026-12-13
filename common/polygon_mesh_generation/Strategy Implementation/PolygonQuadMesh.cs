@@ -228,7 +228,7 @@ public partial class PolygonQuadMesh : GodotObject
 
         // only tries stitching on poly sides match the grid (works for now, but will be made more robust in future)
 
-        var gridPoints = gUtils.PolygonFromRect(region);
+        var gridPoints = GeometryUtils.PolygonFromRect(region);
 
 
         for (int i = 0; i < polygon.Length; i++)

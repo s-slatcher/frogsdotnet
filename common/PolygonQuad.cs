@@ -134,7 +134,7 @@ public partial class PolygonQuad : GodotObject
     private List<Vector2[]> GetChildPolygonSlices(Rect2 childRect)
     {
         List<Vector2[]>  childPolyList = new(); 
-        var childRectPoly = gUtils.PolygonFromRect(childRect);
+        var childRectPoly = GeometryUtils.PolygonFromRect(childRect);
         
         if (!containsEdgePolygon) 
         {
@@ -157,7 +157,7 @@ public partial class PolygonQuad : GodotObject
     public bool HasEdgePoly()
     {
         if (Polygons.Count > 1) return true;
-        var poly = gUtils.PolygonFromRect(BoundingRect);
+        var poly = GeometryUtils.PolygonFromRect(BoundingRect);
 
         foreach (var point in Polygons[0]){
             if ( ! poly.Contains(point)) return true; 

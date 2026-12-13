@@ -55,7 +55,7 @@ public partial class NewTerrainTesting : Node3D
                 Position = currentPos, 
                 Size = new Vector2(GD.RandRange(5,5), (float)GD.RandRange(5, MaxTerrainHeight) ) 
             };
-            var poly = gu.PolygonFromRect(rect);
+            var poly = GeometryUtils.PolygonFromRect(rect);
             var norm = new NormalPoly(poly, 0);
             GeneratePolyTerrainChunk(norm);
             // meshInst.MaterialOverride = material;

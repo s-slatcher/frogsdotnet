@@ -19,6 +19,13 @@ using Vector3 = Godot.Vector3;
 
 public partial class GeometryUtils : GodotObject
 {
+    public struct CurvePoint(Vector2 position, Vector2? handleIn = null, Vector2? handleOut = null)
+    {
+        public Vector2 Position = position;
+        public Vector2? HandleIn = handleIn;
+        public Vector2? HandleOut = handleOut;
+    }
+
     //gives actual modulo not remainder (to get a wrapping array index)
     int Mod(int x, int m) {
         return (x%m + m)%m;
@@ -117,7 +124,7 @@ public partial class GeometryUtils : GodotObject
 
     public static Vector3 GetTriNormal(Vector3[] triangle)
     {
-        var normal = (triangle[2]-triangle[0]).Cross(triangle[1]-triangle[0]).Normalized();
+        var normal = (triangle[1]-triangle[0]).Cross(triangle[2]-triangle[0]).Normalized();
         return normal;
     }
 
@@ -171,7 +178,7 @@ public partial class GeometryUtils : GodotObject
         return rectI;
     }
 
-    public Vector2[] PolygonFromRect(Rect2 rect)
+    public static Vector2[] PolygonFromRect(Rect2 rect)
     { 
         Vector2[] vecArray = [
             rect.Position,
@@ -572,42 +579,62 @@ public partial class GeometryUtils : GodotObject
     //-----------------------------------------------------------------
     // Curve2D transformations and conversion from polygon
     //-----------------------------------------------------------------
-
-    public static Vector2[] RoundPolygon(Vector2[] poly, float targetCurveDist, float toleranceDegrees, float angleThreshold = 3f)
+    
+    public static void AddPointToCurve(Curve2D curve, CurvePoint point)
     {
-        List<Vector2> newPoly = new();
+        curve.AddPoint(point.Position, point.HandleIn, point.HandleOut);
+    }
+
+    public static Curve2D RoundPolygonAsCurve(Vector2[] poly, float targetCurveDist, float angleThreshold = float.Pi)
+    {
+        var curve = new Curve2D();
         foreach(LinkedPoint p in GetPolygonIterator(poly))
         {
             var cornerAng = GetCornerAngle(p.prev, p.current, p.next);
             var minHalfDist = float.Min( p.prev.DistanceTo(p.current) , p.current.DistanceTo(p.next) ) / 2f;
-
             var curveDist = float.Min(targetCurveDist, minHalfDist);
-
+            
             if (Math.Abs(cornerAng) > angleThreshold)
             {
-                newPoly.Add(p.current);
+                curve.AddPoint(p.current);
             }
             else
             {
-                newPoly.AddRange(RoundCorner(p.prev, p.current, p.next, curveDist, toleranceDegrees));
+                foreach (var curvePoint in RoundCorner(p.prev, p.current, p.next, curveDist))
+                {
+                    AddPointToCurve(curve, curvePoint);
+                }
             }
 
         }
-        return newPoly.ToArray();
+        
+        return curve;
+    }
+
+
+    public static Vector2[] RoundPolygon(Vector2[] poly, float targetCurveDist, float toleranceDegrees, float angleThreshold = 3f)
+    {
+        var curve = RoundPolygonAsCurve(poly, targetCurveDist, angleThreshold);
+        return curve.Tessellate(5, toleranceDegrees);
         
     }
 
-    public static List<Vector2> RoundCorner(Vector2 a, Vector2 b, Vector2 c, float dist, float toleranceDegrees)
+    
+
+    public static List<CurvePoint> RoundCorner(Vector2 a, Vector2 b, Vector2 c, float dist)
     {
         var distIn = a.DistanceTo(b);
         var distOut = b.DistanceTo(c);
+        var curvePoints = new List<CurvePoint>();
 
         if (dist > distIn || dist > distOut)
         {
             GD.Print("RoundCorner: rounding distance longer than one of edges");
-            return [a,b,c];
+            curvePoints.Add(new(a));
+            curvePoints.Add(new(b));
+            curvePoints.Add(new(c));
+            return curvePoints;
         }
-        var newCorner = new List<Vector2>();
         
          // short intersecting edges with two new points
         var dirAB = (b-a)/distIn;
@@ -621,13 +648,10 @@ public partial class GeometryUtils : GodotObject
         var handleAB = dirAB * handleLen;
         var handleCB = dirCB * handleLen;
 
-        var curve = new Curve2D();
-        curve.AddPoint(cornerA, null, handleAB);
-        curve.AddPoint(cornerB, handleCB, null);
+        curvePoints.Add( new (cornerA, null, handleAB) );
+        curvePoints.Add(new (cornerB, handleCB, null));
 
-        var curvePoly = curve.Tessellate(5, toleranceDegrees).ToList();
-
-        return curvePoly;
+        return curvePoints;
     }
 
     public Curve2D PointsToCurve(Vector2[] points, float smoothingFactor = 0, bool curveIsClosed = true)

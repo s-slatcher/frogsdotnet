@@ -5,6 +5,7 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Akeldov.Math.Spatial2D" Version="1.6.0" />
     <PackageReference Include="SharpVoronoiLib" Version="1.3.0" />
   </ItemGroup>
 </Project>

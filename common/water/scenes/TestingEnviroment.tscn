@@ -52,7 +52,7 @@ transform = Transform3D(0.207912, -0.8428, 0.496448, 0, 0.507538, 0.86163, -0.97
 shadow_enabled = true
 
 [node name="WaterPlane" parent="." instance=ExtResource("1_ea3se")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.209932, 1.4521, 160.808)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.209932, 0.529903, 160.808)
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_5hvje")

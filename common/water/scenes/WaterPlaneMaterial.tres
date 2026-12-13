@@ -1,6 +1,6 @@
 [gd_resource type="ShaderMaterial" load_steps=6 format=3 uid="uid://ytb73q1jm71o"]
 
-[ext_resource type="Shader" uid="uid://bm0gyhnqvxb3t" path="res://Entities/Water/shaders/WaterPlane_2.gdshader" id="1_pckrt"]
+[ext_resource type="Shader" uid="uid://bm0gyhnqvxb3t" path="res://common/water/shaders/WaterPlane_2.gdshader" id="1_pckrt"]
 
 [sub_resource type="FastNoiseLite" id="FastNoiseLite_36wlf"]
 noise_type = 2

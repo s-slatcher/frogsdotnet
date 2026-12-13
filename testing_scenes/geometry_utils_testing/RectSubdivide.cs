@@ -15,7 +15,7 @@ public partial class RectSubdivide : Node2D
 
         foreach(var subRect in subRects)
         {
-            var poly = gu.PolygonFromRect(subRect);
+            var poly = GeometryUtils.PolygonFromRect(subRect);
             AddChild(new Polygon2D()
             {
                 Polygon = poly,

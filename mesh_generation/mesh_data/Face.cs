@@ -100,27 +100,29 @@ public partial class Face : GodotObject
 
         if (startVert == endVert)
         {
+            if (EdgeList.Count <= 2) return;
             Debug.Assert(EdgeList.Count > 2, "tried completing face loop with just 2 edges");
             IsValid = true;
             SetAreaAndCenter();
-            Normal = GeometryUtils.GetTriNormal(
-                [
-                    EdgeList[0].StartVert.Position,
-                    EdgeList[0].EndVert.Position,
-                    EdgeList[1].EndVert.Position
-                ]
-            );
+            
         }
 
     }
 
     
 
-    private void SetAreaAndCenter()
+    public void SetAreaAndCenter()
     {
         var areaAndCenter = GeometryUtils.AreaAndCenterOf3DPolyFace(GetVertPositions());
         Area = areaAndCenter.Item1;
         WeightedCenter = areaAndCenter.Item2;
+        Normal = GeometryUtils.GetTriNormal(
+                [
+                    EdgeList[0].StartVert.Position,
+                    EdgeList[0].EndVert.Position,
+                    EdgeList[1].EndVert.Position
+                ]
+        );
     }
 
 

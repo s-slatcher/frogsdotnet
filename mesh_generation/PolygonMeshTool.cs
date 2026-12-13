@@ -16,6 +16,7 @@ using System.Runtime.InteropServices.Marshalling;
 using System.Runtime.CompilerServices;
 using System.Net;
 using System.Threading;
+using System.Runtime.Serialization;
 
 public partial class PolygonMeshTool : GodotObject
 {
@@ -93,18 +94,6 @@ public partial class PolygonMeshTool : GodotObject
     }
 
   
-
-    private Face ResolveFaceFromEdge(HalfEdge edge)
-    {
-        var face = Face.FaceFromInitialEdge(edge);
-        var cur = edge.NextEdge;
-        while (cur != edge)
-        {
-            face.AddEdgeToEnd(cur);
-            cur = cur.NextEdge;
-        }
-        return face;
-    }
 
     // public HalfEdge ConnectEdge(HalfEdge connectEdge)
     // {
@@ -319,7 +308,7 @@ public partial class PolygonMeshTool : GodotObject
         foreach ( var edge in edges) lens[edge] = edge.GetLen();
         var edgesByLen = face.GetEdges().OrderBy(e => -lens[e]).ToList();
 
-        var bestNextSubEdge = edgesByLen[0];
+        var bestNextSubEdge = edgesByLen[1];
         var highScore = 0f;
         for (int i = 1; i < edgesByLen.Count; i++)
         {
@@ -342,9 +331,9 @@ public partial class PolygonMeshTool : GodotObject
             
         }
 
-        SplitEdgeMiddle(edgesByLen[0]);
+        SplitEdgeMiddle(edgesByLen[0]); 
         var subEdge1 = edgesByLen[0].childEdge1;
-        var subEdge2 = bestNextSubEdge;          
+        var subEdge2 = bestNextSubEdge;         
         // if the smaller subdivide edge is large enough, split first and snap to child edge 
         if (lens[bestNextSubEdge] > lens[edgesByLen[0]] / 2)
         {

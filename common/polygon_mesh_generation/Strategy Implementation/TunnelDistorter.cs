@@ -74,7 +74,7 @@ public partial class TunnelDistorter : GodotObject, IQuadMeshDistorter
         }
 
         // find shallowest point (must be a corner?)
-        var cornerDepths = gUtils.PolygonFromRect(region).ToList().Select(point => GetDepthAtPoint(point)).ToList();
+        var cornerDepths = GeometryUtils.PolygonFromRect(region).ToList().Select(point => GetDepthAtPoint(point)).ToList();
         cornerDepths.Sort();
         shallow = cornerDepths[^1];
         var depthRange = new Vector2(shallow, deep);

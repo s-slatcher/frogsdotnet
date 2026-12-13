@@ -10,8 +10,8 @@ script = ExtResource("1_wwr0f")
 VoronoiMeshScene = ExtResource("2_nr2kl")
 
 [node name="TestingEnviroment" parent="." instance=ExtResource("1_tap2q")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.46794)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.37248, 11.1338)
 
 [node name="Camera3D" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.2222)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8888, 28.6269)
 script = ExtResource("2_ptmoi")
