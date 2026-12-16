@@ -46,7 +46,10 @@ public partial class VoronoiMesh : Node3D
     public override void _Ready()
     {
         rng = new(seed);
+        float time = Time.GetTicksMsec();
+
         Build();
+        GD.PrintS("total time:", Time.GetTicksMsec() - time);
     }
 
     
@@ -65,16 +68,14 @@ public partial class VoronoiMesh : Node3D
         var time = Time.GetTicksMsec();
         var width = (Size.X * 2) + (Size.Z * 2);
 
-        
-
         var pointGen = new VariablePoissonSampler2D(rng, width, Size.Y * HeightStretchFactor, 30);
         
         pointGen.Generate(GetPoissonRadius, 0.1f, 10f );
         var samples = pointGen.Samples.Select(p => new Vector2(float.Clamp(p.X, 0.1f, width-0.1f), float.Clamp(p.Y / HeightStretchFactor, 0.1f, Size.Y-0.1f )));
         
-        GD.PrintS(width, Size.Y, samples.Count() );
+        GD.PrintS(samples.Count(),"samples genned in",Time.GetTicksMsec() - time,"ms" );
         return samples.ToList();
-
+        
     }
 
     public void RotateFaceToCurve(Face face)
@@ -158,7 +159,7 @@ public partial class VoronoiMesh : Node3D
                 
             }
         }
-
+        GD.PrintS("time to build polytool data from voronoi:",Time.GetTicksMsec() - time,"ms");
 
         ConnectAllEdges();
         foreach (var face in polyTool.GetFaces())
@@ -167,7 +168,7 @@ public partial class VoronoiMesh : Node3D
 
         }            
 
-        GD.PrintS("time to build polytool data from voronoi:",Time.GetTicksMsec() - time,"ms");
+        
 
         // polyTool.RemoveFace(BorderEdges.ToList()[0].Face);
 
