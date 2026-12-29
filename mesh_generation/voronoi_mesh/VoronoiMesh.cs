@@ -22,15 +22,15 @@ public partial class VoronoiMesh : Node3D
 
     [Export] public float Width = 50;
     [Export] public float Height = 30;
-    [Export] public Vector3 Size = new Vector3(20, 40, 15);
+    [Export] public Vector3 Size = new Vector3(10, 40, 8);
     [Export] public float AvgSiteDensity = 0.3f; // sites per meter squared
     [Export] public float MaxSiteRandomness = 0.3f;
+    [Export] public float VoronoiHeightCuttoff = 3;
     [Export] public float SkipSeedChance = 0.2f;
-    [Export] public float shrinkPercentage = 0.19f;
-    [Export] public int seed = 0;
+    [Export] public float shrinkPercentage = 0.3f;
+    [Export] public int seed = 10;
     [Export] public Curve SiteDensityCurve;
 
-    public float HeightStretchFactor = 0.5f;
     public Random rng;
 
     Dictionary<(int, int), HalfEdge> vorPointToEdge = new();
@@ -41,8 +41,11 @@ public partial class VoronoiMesh : Node3D
 
     PolygonMeshTool polyTool = new();
 
-    Curve2D MeshWrapCurve;
+    [Export] Curve2D MeshWrapCurve;
+    Curve3D MeshWrapCurve3D;
 
+    HalfEdge TopLeftEdge;
+    HalfEdge TopRightEdge;
     public override void _Ready()
     {
         rng = new(seed);
@@ -55,7 +58,7 @@ public partial class VoronoiMesh : Node3D
     
     private float GetPoissonRadius(float x, float y)
     {
-        var curveRad = SiteDensityCurve.SampleBaked(y / (Size.Y * HeightStretchFactor));
+        var curveRad = SiteDensityCurve.SampleBaked(y / (Size.Y));
         // return 2;
         // return y < Height / 2f ? 1f : 5f;
        
@@ -66,12 +69,12 @@ public partial class VoronoiMesh : Node3D
     {
         
         var time = Time.GetTicksMsec();
-        var width = (Size.X * 2) + (Size.Z * 2);
+        var width = MeshWrapCurve.GetBakedLength();
 
-        var pointGen = new VariablePoissonSampler2D(rng, width, Size.Y * HeightStretchFactor, 30);
+        var pointGen = new VariablePoissonSampler2D(rng, width, Size.Y - VoronoiHeightCuttoff, 30);
         
         pointGen.Generate(GetPoissonRadius, 0.1f, 10f );
-        var samples = pointGen.Samples.Select(p => new Vector2(float.Clamp(p.X, 0.1f, width-0.1f), float.Clamp(p.Y / HeightStretchFactor, 0.1f, Size.Y-0.1f )));
+        var samples = pointGen.Samples.Select(p => new Vector2(float.Clamp(p.X, 0.1f, width-0.1f), float.Clamp(p.Y + VoronoiHeightCuttoff, 0.1f, Size.Y-0.1f )));
         
         GD.PrintS(samples.Count(),"samples genned in",Time.GetTicksMsec() - time,"ms" );
         return samples.ToList();
@@ -80,16 +83,7 @@ public partial class VoronoiMesh : Node3D
 
     public void RotateFaceToCurve(Face face)
     {
-        // var circleRad = Width / ( 2 * float.Pi) * 1.1f;
-        // var circleCenter3d = new Vector3(0, face.WeightedCenter.Y, 0);
-
-        // var circumferanceFactor = face.WeightedCenter.X / Width;
-        // var ang = 2 * float.Pi * circumferanceFactor;
-        // var pos = (circleCenter3d + new Vector3(0, 0, -circleRad)).Rotated(Vector3.Up, ang);
-        // var newNorm = (pos - circleCenter3d).Normalized();
-        
-        // var rotation = new Quaternion(face.Normal, newNorm).Normalized();
-        //  var rotation = new Basis(Vector3.Up, ang);
+        // refactor -- start by converting 2d curve to 3d
         
         var curveLen = MeshWrapCurve.GetBakedLength();
         var faceCen = face.WeightedCenter;
@@ -100,7 +94,6 @@ public partial class VoronoiMesh : Node3D
         var pos3d = new Vector3(pos2d.X, faceCen.Y, pos2d.Y);
         var quat = new Quaternion(face.Normal, norm3d).Normalized();
         var rotation = new Basis(quat);
-        pos3d += norm3d * 3;
 
         foreach (var vert in face.GetVerts())
         {
@@ -110,22 +103,44 @@ public partial class VoronoiMesh : Node3D
 
     }
 
+    public void WrapFacetoCurve(Face face)
+    {
+        
+    }
+
+    private void BuildMeshWrappingCurve()
+    {
+        var poly2d = GeometryUtils.PolygonFromRect(new Rect2(new Vector2(), new Vector2(Size.X, Size.Z)));
+        poly2d = GeometryUtils.RotatePolygonIndices(poly2d, -1);
+        
+        float cornerRadius = Size.Z / 3;
+        MeshWrapCurve = GeometryUtils.RoundPolygonAsCurve(poly2d, cornerRadius);
+
+        MeshWrapCurve3D = new Curve3D();
+        //convert to 3d
+        
+        var newCurveStart = 0;
+    
+        for (int i = 0; i < MeshWrapCurve.PointCount; i++)
+        {
+            var pos = MeshWrapCurve.GetPointPosition(i);
+            GD.Print(pos);
+            var pos3d = new Vector3(pos.X, 0, -pos.Y);
+            MeshWrapCurve3D.AddPoint(pos3d);
+        }
+
+    }
     
 
     public void Build()
     {
-        // produce voronoi seed points in 2d
-        
-        var poly2d = GeometryUtils.PolygonFromRect(new Rect2(new Vector2(), new Vector2(Size.X, Size.Z)));
-        MeshWrapCurve = GeometryUtils.RoundPolygonAsCurve(poly2d, Size.Z / 4);
-
-
+        BuildMeshWrappingCurve();
         
         var time = Time.GetTicksMsec();
         var seeds = GeneratePointField();
         List<VoronoiSite> vorSites = new();
         foreach (var seed in seeds) vorSites.Add( new VoronoiSite(seed.X, seed.Y));
-        var vorPlane = new VoronoiPlane(0, 0, (Size.X * 2) + (Size.Z * 2), Size.Y);
+        var vorPlane = new VoronoiPlane(0, 0, MeshWrapCurve.GetBakedLength(), Size.Y);
         vorPlane.SetSites(vorSites);
         vorPlane.Tessellate(BorderEdgeGeneration.MakeBorderEdges);
         var vorPoints = vorPlane.Points;
@@ -162,6 +177,13 @@ public partial class VoronoiMesh : Node3D
         GD.PrintS("time to build polytool data from voronoi:",Time.GetTicksMsec() - time,"ms");
 
         ConnectAllEdges();
+        
+
+        // polyTool.RemoveFace(BorderEdges.ToList()[0].Face);
+
+        polyTool.ConnectEdges(TopRightEdge.TwinEdge, TopLeftEdge.TwinEdge, true);
+        
+
         foreach (var face in polyTool.GetFaces())
         {
             face.SetAreaAndCenter();
@@ -170,7 +192,6 @@ public partial class VoronoiMesh : Node3D
 
         
 
-        // polyTool.RemoveFace(BorderEdges.ToList()[0].Face);
 
 
         // vertex extrusion 
@@ -190,10 +211,9 @@ public partial class VoronoiMesh : Node3D
         {
             BorderEdges.Add(edge.TwinEdge);
         }
-        // if (vorPointToEdge.TryGetValue((vorEnd.GetHashCode(), vorStart.GetHashCode()), out HalfEdge matchEdge))
-        // {
-        //     ConnectEdges(edge.TwinEdge, matchEdge.TwinEdge);
-        // }
+        
+        if (vorStart.BorderLocation == PointBorderLocation.TopLeft) TopLeftEdge = edge;
+        if (vorEnd.BorderLocation == PointBorderLocation.TopRight) TopRightEdge = edge;
         
     }
 
@@ -217,14 +237,15 @@ public partial class VoronoiMesh : Node3D
             }
             
         }
+        polyTool.ResolveFaces();
     }
 
 
     private void ConnectEdges(HalfEdge edgeA, HalfEdge edgeB)
     {
         polyTool.ConnectEdges(edgeA, edgeB, false);
-        polyTool.ConnectEdges(edgeB, edgeA, true);
-        foreach (var vert in edgeA.Face.GetVerts()) vert.Color = Godot.Colors.Green;    
+        polyTool.ConnectEdges(edgeB, edgeA, false);
+        polyTool.ConnectEdges(edgeA.NextEdge, edgeA, false);
     }
 
     private Face BuildFaceFromSite(VoronoiSite site)

@@ -26,8 +26,16 @@ public partial class GeometryUtils : GodotObject
         public Vector2? HandleOut = handleOut;
     }
 
+    public struct CurvePoint3D(Vector3 position, Vector3? handleIn = null, Vector3? handleOut = null)
+    {
+        public Vector3 Postion = position;
+        public Vector3? HandleIn = handleIn;
+        public Vector3? HandleOut = handleOut;
+        
+    }
+
     //gives actual modulo not remainder (to get a wrapping array index)
-    int Mod(int x, int m) {
+    static int Mod(int x, int m) {
         return (x%m + m)%m;
     }
 
@@ -250,6 +258,17 @@ public partial class GeometryUtils : GodotObject
     {
         new Transform2D();
         return polygon.Select(point => point.Rotated(rotation)).ToArray();
+    }
+
+    public static Vector2[] RotatePolygonIndices(Vector2[] polygon, int numOfRotations)
+    {
+        var newPoly = new List<Vector2>();
+        for (int i = 0; i < polygon.Length; i++)
+        {
+            int idx = Mod(i - numOfRotations, polygon.Length);
+            newPoly.Add(polygon[idx]);
+        }
+        return newPoly.ToArray();
     }
 
 
@@ -584,6 +603,10 @@ public partial class GeometryUtils : GodotObject
     {
         curve.AddPoint(point.Position, point.HandleIn, point.HandleOut);
     }
+    public static void AddPointToCurve(Curve3D curve3D, CurvePoint3D point3D)
+    {
+        curve3D.AddPoint(point3D.Postion, point3D.HandleIn, point3D.HandleOut);
+    }
 
     public static Curve2D RoundPolygonAsCurve(Vector2[] poly, float targetCurveDist, float angleThreshold = float.Pi)
     {
@@ -620,7 +643,11 @@ public partial class GeometryUtils : GodotObject
     }
 
     
-
+    // public static List<CurvePoint3D> RoundCorner3D(Vector3 a, Vector3 b, Vector3 c, float dist)
+    // {
+    //     // convert first to 2D
+    //     GetTriNormal
+    // }
     public static List<CurvePoint> RoundCorner(Vector2 a, Vector2 b, Vector2 c, float dist)
     {
         var distIn = a.DistanceTo(b);

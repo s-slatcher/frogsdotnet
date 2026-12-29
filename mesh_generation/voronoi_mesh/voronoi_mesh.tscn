@@ -4,8 +4,8 @@
 [ext_resource type="Material" uid="uid://cbxwu4aghr558" path="res://mesh_generation/materials/terrain_chunk_material.tres" id="2_8mjuc"]
 
 [sub_resource type="Curve" id="Curve_8mjuc"]
-_limits = [0.01, 15.0, 0.0, 1.0]
-_data = [Vector2(0.00759494, 11.3232), 0.0, 0.540786, 0, 0, Vector2(0.405063, 11.3232), 0.0, 0.0, 0, 0, Vector2(0.6, 1.21203), 0.0, 0.0, 0, 0]
+_limits = [0.01, 5.0, 0.0, 1.0]
+_data = [Vector2(0.0531915, 3.43011), 0.0, 0.540786, 0, 0, Vector2(0.430851, 3.43011), 0.0, 0.0, 0, 0, Vector2(0.723404, 1.69202), 0.0, 0.0, 0, 0]
 point_count = 3
 
 [node name="VoronoiMesh" type="Node3D" node_paths=PackedStringArray("meshInst")]
