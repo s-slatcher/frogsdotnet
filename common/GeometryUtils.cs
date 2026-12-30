@@ -41,7 +41,7 @@ public partial class GeometryUtils : GodotObject
 
     public Vector3 AddDepth(Vector2 vec2, float depth = 0f)
     {
-        return new Vector3(vec2.X, vec2.Y, 0);
+        return new Vector3(vec2.X, vec2.Y, depth);
     }
 
     public static Godot.Color RandomColor()
@@ -662,7 +662,10 @@ public partial class GeometryUtils : GodotObject
             curvePoints.Add(new(c));
             return curvePoints;
         }
+        // different method, just set handles to meet exactly at point B
         
+
+
          // short intersecting edges with two new points
         var dirAB = (b-a)/distIn;
         var dirCB = (b-c)/distOut;

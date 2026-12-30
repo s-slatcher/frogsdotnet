@@ -22,7 +22,7 @@ public partial class VoronoiMesh : Node3D
 
     [Export] public float Width = 50;
     [Export] public float Height = 30;
-    [Export] public Vector3 Size = new Vector3(10, 40, 8);
+    [Export] public Vector3 Size = new Vector3(20, 40, 8);
     [Export] public float AvgSiteDensity = 0.3f; // sites per meter squared
     [Export] public float MaxSiteRandomness = 0.3f;
     [Export] public float VoronoiHeightCuttoff = 3;
