@@ -1,0 +1,30 @@
+[gd_scene load_steps=5 format=3 uid="uid://druu2kcqb2uov"]
+
+[ext_resource type="Script" uid="uid://cfhm1qrmicfy2" path="res://testing_scenes/delauney_performance_test/DelauneyPerformanceTest.cs" id="1_nnr45"]
+[ext_resource type="PackedScene" uid="uid://b8osbgmfbof24" path="res://testing_scenes/debug_camera_2d/debug_camera_2d.tscn" id="2_trara"]
+
+[sub_resource type="Shader" id="Shader_nnr45"]
+code = "// NOTE: Shader automatically converted from Godot Engine 4.4.stable.mono's CanvasItemMaterial.
+
+shader_type canvas_item;
+render_mode blend_mix;
+
+
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_trara"]
+shader = SubResource("Shader_nnr45")
+
+[node name="DelauneyPerformanceTest" type="Node2D" node_paths=PackedStringArray("PolyNode", "MeshNode")]
+script = ExtResource("1_nnr45")
+PolyNode = NodePath("Polygon2D")
+MeshNode = NodePath("MeshInstance2D")
+
+[node name="DebugCamera2d" parent="." instance=ExtResource("2_trara")]
+position = Vector2(543, 360)
+
+[node name="Polygon2D" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(298, 367, 304, 288, 305, 252, 310, 216, 324, 185, 363, 162, 401, 148, 401, 176, 384, 201, 374, 232, 347, 264, 338, 313, 341, 337, 351, 362, 330, 393, 344, 434, 345, 476, 365, 495, 398, 480, 423, 519, 460, 522, 514, 548, 570, 544, 617, 543, 622, 519, 642, 489, 660, 473, 694, 442, 685, 416, 690, 378, 662, 349, 640.287, 306.161, 625, 276, 583, 265, 577, 219, 595, 173, 621, 200, 643, 232, 678, 282, 709, 314, 735, 348, 759, 423, 620, 583, 321, 526)
+
+[node name="MeshInstance2D" type="MeshInstance2D" parent="."]
+material = SubResource("ShaderMaterial_trara")

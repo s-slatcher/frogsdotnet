@@ -1,15 +1,9 @@
-[gd_scene load_steps=6 format=3 uid="uid://5y16eh6oc7ua"]
+[gd_scene load_steps=5 format=3 uid="uid://5y16eh6oc7ua"]
 
 [ext_resource type="PackedScene" uid="uid://dkvgp8fel4p1h" path="res://common/water/scenes/TestingEnviroment.tscn" id="1_tap2q"]
 [ext_resource type="Script" uid="uid://bw4hn4fsl3lvr" path="res://mesh_generation/testing_scenes/voronoi_mesh_testing/VoronoiMeshTesting.cs" id="1_wwr0f"]
 [ext_resource type="PackedScene" uid="uid://bmvx7wkwxncco" path="res://mesh_generation/voronoi_mesh/voronoi_mesh.tscn" id="2_nr2kl"]
 [ext_resource type="Script" uid="uid://8vyuhyx0xogt" path="res://addons/freecam_3D/freecam.gd" id="2_ptmoi"]
-
-[sub_resource type="Curve2D" id="Curve2D_nr2kl"]
-_data = {
-"points": PackedVector2Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 85.713, -0.467239, 0, 0, 78.6694, -0.395689, 101, 0, -0.123, -17.704, 0.123, 0, 180, 18, 0, 0, 0, 0, 180, 28, 0, 0, 0, 0, 180, 40)
-}
-point_count = 6
 
 [node name="VoronoiMeshTesting" type="Node3D"]
 script = ExtResource("1_wwr0f")
@@ -21,6 +15,3 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.37248, 11.1338)
 [node name="Camera3D" type="Camera3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8888, 28.6269)
 script = ExtResource("2_ptmoi")
-
-[node name="Path2D" type="Path2D" parent="."]
-curve = SubResource("Curve2D_nr2kl")
